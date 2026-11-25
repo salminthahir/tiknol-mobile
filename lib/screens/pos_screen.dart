@@ -80,10 +80,24 @@ class _PosScreenState extends ConsumerState<PosScreen>
       backgroundColor: AppColors.posBg,
       body: SafeArea(
         child: isTablet
-            ? _buildTabletLayout(auth, products, categories, activeCategory,
-                sortBy, cartCount, productsAsync)
-            : _buildPhoneLayout(auth, products, categories, activeCategory,
-                sortBy, cartCount, productsAsync),
+            ? _buildTabletLayout(
+                auth,
+                products,
+                categories,
+                activeCategory,
+                sortBy,
+                cartCount,
+                productsAsync,
+              )
+            : _buildPhoneLayout(
+                auth,
+                products,
+                categories,
+                activeCategory,
+                sortBy,
+                cartCount,
+                productsAsync,
+              ),
       ),
       endDrawer: isTablet ? null : const CartPanel(),
       floatingActionButton: !isTablet && cartCount > 0
@@ -91,15 +105,20 @@ class _PosScreenState extends ConsumerState<PosScreen>
               onPressed: () => Scaffold.of(context).openEndDrawer(),
               backgroundColor: AppColors.primary,
               icon: Badge(
-                label: Text('$cartCount',
-                    style: const TextStyle(fontSize: 10)),
-                child:
-                    const Icon(LucideIcons.shoppingBag, color: Colors.white, size: 20),
+                label: Text('$cartCount', style: const TextStyle(fontSize: 10)),
+                child: const Icon(
+                  LucideIcons.shoppingBag,
+                  color: Colors.white,
+                  size: 20,
+                ),
               ),
               label: Text(
                 'Rp ${NumberFormat('#,###', 'id').format(ref.watch(cartTotalProvider))}',
                 style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
               ),
             )
           : null,
@@ -181,19 +200,33 @@ class _PosScreenState extends ConsumerState<PosScreen>
       ),
       child: Row(
         children: [
-          Text.rich(
-            TextSpan(
-              style: GoogleFonts.spaceMono(
-                fontWeight: FontWeight.w700,
-                fontSize: 16,
-                letterSpacing: -0.5,
-                color: Colors.white,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text.rich(
+                TextSpan(
+                  style: GoogleFonts.spaceMono(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 22,
+                    letterSpacing: -0.5,
+                    color: Colors.white,
+                  ),
+                  children: const [
+                    TextSpan(
+                      text: '.',
+                      style: TextStyle(color: AppColors.reserve),
+                    ),
+                    TextSpan(text: 'NOL POS'),
+                  ],
+                ),
               ),
-              children: const [
-                TextSpan(text: '.', style: TextStyle(color: AppColors.reserve)),
-                TextSpan(text: 'NOL POS'),
-              ],
-            ),
+              const SizedBox(height: 2),
+              Text(
+                '${auth.branchName ?? ''} • ${auth.userName ?? ''}',
+                style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
+              ),
+            ],
           ),
           const Spacer(),
           Column(
@@ -219,11 +252,6 @@ class _PosScreenState extends ConsumerState<PosScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                '${auth.branchName ?? ''} • ${auth.userName ?? ''}',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
-              ),
             ],
           ),
         ],
@@ -245,7 +273,9 @@ class _PosScreenState extends ConsumerState<PosScreen>
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-                color: AppColors.posBg, borderRadius: BorderRadius.circular(8)),
+              color: AppColors.posBg,
+              borderRadius: BorderRadius.circular(8),
+            ),
             child: Text.rich(
               TextSpan(
                 style: GoogleFonts.spaceMono(
@@ -254,7 +284,10 @@ class _PosScreenState extends ConsumerState<PosScreen>
                   fontSize: 14,
                 ),
                 children: const [
-                  TextSpan(text: '.', style: TextStyle(color: AppColors.reserve)),
+                  TextSpan(
+                    text: '.',
+                    style: TextStyle(color: AppColors.reserve),
+                  ),
                   TextSpan(text: 'NOL'),
                 ],
               ),
@@ -262,19 +295,33 @@ class _PosScreenState extends ConsumerState<PosScreen>
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                style: GoogleFonts.spaceMono(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  letterSpacing: -0.5,
-                  color: Colors.white,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    style: GoogleFonts.spaceMono(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                      letterSpacing: -0.5,
+                      color: Colors.white,
+                    ),
+                    children: const [
+                      TextSpan(
+                        text: '.',
+                        style: TextStyle(color: AppColors.reserve),
+                      ),
+                      TextSpan(text: 'NOL POS'),
+                    ],
+                  ),
                 ),
-                children: const [
-                  TextSpan(text: '.', style: TextStyle(color: AppColors.reserve)),
-                  TextSpan(text: 'NOL POS'),
-                ],
-              ),
+                const SizedBox(height: 2),
+                Text(
+                  '${auth.branchName ?? ''} • ${auth.userName ?? ''}',
+                  style: GoogleFonts.inter(fontSize: 10, color: Colors.white70),
+                ),
+              ],
             ),
           ),
           Column(
@@ -284,7 +331,10 @@ class _PosScreenState extends ConsumerState<PosScreen>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _ShiftStatusBadge(compact: true, onTap: () => context.go('/close-shift')),
+                  _ShiftStatusBadge(
+                    compact: true,
+                    onTap: () => context.go('/close-shift'),
+                  ),
                   const SizedBox(width: 6),
                   StreamBuilder<bool>(
                     stream: printerService.connectionState,
@@ -300,9 +350,6 @@ class _PosScreenState extends ConsumerState<PosScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 2),
-              Text('${auth.branchName ?? ''} • ${auth.userName ?? ''}',
-                  style: GoogleFonts.inter(fontSize: 9, color: Colors.white70)),
             ],
           ),
           if (cartCount > 0) ...[
@@ -311,20 +358,29 @@ class _PosScreenState extends ConsumerState<PosScreen>
               builder: (ctx) => GestureDetector(
                 onTap: () => Scaffold.of(ctx).openEndDrawer(),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.reserve,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
-                      const Icon(LucideIcons.shoppingBag,
-                          color: Colors.black, size: 16),
+                      const Icon(
+                        LucideIcons.shoppingBag,
+                        color: Colors.black,
+                        size: 16,
+                      ),
                       const SizedBox(width: 6),
-                      Text('$cartCount',
-                          style: GoogleFonts.inter(
-                              color: Colors.black, fontWeight: FontWeight.bold)),
+                      Text(
+                        '$cartCount',
+                        style: GoogleFonts.inter(
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -338,99 +394,125 @@ class _PosScreenState extends ConsumerState<PosScreen>
 
   // ── Filters ──
   Widget _buildFilters(
-      List<String> categories, String activeCategory, SortBy sortBy) {
+    List<String> categories,
+    String activeCategory,
+    SortBy sortBy,
+  ) {
+    // Check if search has text to show clear button
+    final hasSearchText = ref.watch(searchQueryProvider).isNotEmpty;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Search
-          SizedBox(
-            height: 38,
-            child: TextField(
-              controller: _searchController,
-              onChanged: (v) =>
-                  ref.read(searchQueryProvider.notifier).set(v),
-              decoration: InputDecoration(
-                hintText: 'Cari menu...',
-                hintStyle: GoogleFonts.inter(fontSize: 13, color: Colors.white54),
-                prefixIcon: const Icon(Icons.search, size: 18, color: Colors.white70),
-                filled: true,
-                fillColor: AppColors.posCardBg,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppColors.posDivider),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppColors.posDivider),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppColors.reserve, width: 1.5),
-                ),
-              ),
-              style: GoogleFonts.inter(color: Colors.white),
-            ),
-          ),
-          const SizedBox(height: 6),
-          // Sort + Categories row
-          SizedBox(
-            height: 30,
-            child: Row(
-              children: [
-                _sortChip('A-Z', SortBy.name, sortBy),
-                const SizedBox(width: 6),
-                _sortChip('Murah', SortBy.priceAsc, sortBy),
-                const SizedBox(width: 6),
-                _sortChip('Mahal', SortBy.priceDesc, sortBy),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: categories.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
-                    itemBuilder: (_, i) {
-                      final cat = categories[i];
-                      final isActive = cat == activeCategory;
-                      return GestureDetector(
-                        onTap: () => ref
-                            .read(categoryFilterProvider.notifier)
-                            .set(cat),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          curve: Curves.easeInOut,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 5),
-                          decoration: BoxDecoration(
-                            color:
-                                isActive ? AppColors.reserve : AppColors.posCardBg,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: isActive
-                                  ? Colors.black
-                                  : AppColors.posDivider,
-                              width: isActive ? 1.5 : 1,
-                            ),
-                          ),
-                            child: Text(
-                              cat,
-                              style: GoogleFonts.spaceMono(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 2,
-                                color: isActive
-                                    ? Colors.black
-                                    : Colors.white70,
+          // Row 1: Search + Sort Button
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (v) =>
+                        ref.read(searchQueryProvider.notifier).set(v),
+                    decoration: InputDecoration(
+                      hintText: 'Cari menu...',
+                      hintStyle: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: Colors.white54,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        size: 18,
+                        color: Colors.white70,
+                      ),
+                      suffixIcon: hasSearchText
+                          ? IconButton(
+                              icon: const Icon(
+                                Icons.close,
+                                size: 16,
+                                color: Colors.white70,
                               ),
-                            ),
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                _searchController.clear();
+                                ref.read(searchQueryProvider.notifier).set('');
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: AppColors.posCardBg,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: AppColors.posDivider,
                         ),
-                      );
-                    },
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: AppColors.posDivider,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: AppColors.reserve,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                    style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(width: 8),
+              // Compact Sort Button
+              _buildSortButton(sortBy),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Row 2: Category Pills
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: categories.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (_, i) {
+                final cat = categories[i];
+                final isActive = cat == activeCategory;
+                return GestureDetector(
+                  onTap: () =>
+                      ref.read(categoryFilterProvider.notifier).set(cat),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeInOut,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: isActive ? AppColors.reserve : AppColors.posCardBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isActive
+                            ? AppColors.reserve
+                            : AppColors.posDivider,
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      cat == 'ALL' ? 'Semua' : cat,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isActive ? Colors.black : Colors.white70,
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -438,31 +520,96 @@ class _PosScreenState extends ConsumerState<PosScreen>
     );
   }
 
-  Widget _sortChip(String label, SortBy value, SortBy current) {
-    final isActive = current == value;
-    return GestureDetector(
-      onTap: () => ref.read(sortByProvider.notifier).set(value),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeInOut,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isActive ? AppColors.reserve : AppColors.posCardBg,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: isActive ? AppColors.reserve : AppColors.posDivider,
+  Widget _buildSortButton(SortBy currentSort) {
+    final isDefault = currentSort == SortBy.name;
+
+    return PopupMenuButton<SortBy>(
+      initialValue: currentSort,
+      onSelected: (SortBy result) {
+        ref.read(sortByProvider.notifier).set(result);
+      },
+      color: AppColors.posCardBg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      offset: const Offset(0, 45),
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<SortBy>>[
+        PopupMenuItem<SortBy>(
+          value: SortBy.name,
+          child: _buildSortMenuItem('Nama (A-Z)', SortBy.name, currentSort),
+        ),
+        PopupMenuItem<SortBy>(
+          value: SortBy.priceAsc,
+          child: _buildSortMenuItem(
+            'Harga Terendah',
+            SortBy.priceAsc,
+            currentSort,
           ),
         ),
-        child: Text(
-          label,
-          style: GoogleFonts.spaceMono(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 2,
-            color: isActive ? Colors.black : Colors.white70,
+        PopupMenuItem<SortBy>(
+          value: SortBy.priceDesc,
+          child: _buildSortMenuItem(
+            'Harga Tertinggi',
+            SortBy.priceDesc,
+            currentSort,
           ),
+        ),
+      ],
+      child: Container(
+        height: 40,
+        width: 44,
+        decoration: BoxDecoration(
+          color: AppColors.posCardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isDefault ? AppColors.posDivider : AppColors.reserve,
+            width: isDefault ? 1 : 1.5,
+          ),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(
+              LucideIcons.arrowUpDown,
+              size: 18,
+              color: isDefault ? Colors.white70 : AppColors.reserve,
+            ),
+            if (!isDefault)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
+                    color: AppColors.reserve,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSortMenuItem(String label, SortBy value, SortBy currentSort) {
+    final isActive = value == currentSort;
+    return Row(
+      children: [
+        Icon(
+          isActive ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+          color: isActive ? AppColors.reserve : Colors.white54,
+          size: 18,
+        ),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            color: isActive ? AppColors.reserve : Colors.white,
+            fontSize: 13,
+            fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ],
     );
   }
 
@@ -476,12 +623,19 @@ class _PosScreenState extends ConsumerState<PosScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(hasFilter ? LucideIcons.searchX : LucideIcons.coffee,
-                size: 48, color: Colors.white30),
+            Icon(
+              hasFilter ? LucideIcons.searchX : LucideIcons.coffee,
+              size: 48,
+              color: Colors.white30,
+            ),
             const SizedBox(height: 12),
-            Text(hasFilter ? 'Tidak ada produk yang cocok' : 'Belum ada produk',
-                style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w600, color: Colors.white54)),
+            Text(
+              hasFilter ? 'Tidak ada produk yang cocok' : 'Belum ada produk',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: Colors.white54,
+              ),
+            ),
             if (hasFilter) ...[
               const SizedBox(height: 8),
               TextButton(
@@ -490,11 +644,14 @@ class _PosScreenState extends ConsumerState<PosScreen>
                   ref.read(categoryFilterProvider.notifier).set('ALL');
                   _searchController.clear();
                 },
-                child: Text('Reset filter',
-                    style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.reserve)),
+                child: Text(
+                  'Reset filter',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.reserve,
+                  ),
+                ),
               ),
             ],
           ],
@@ -553,25 +710,23 @@ class _PosScreenState extends ConsumerState<PosScreen>
                 curve: Interval(start, end, curve: Curves.easeOut),
               ),
             );
-            final slide = Tween<Offset>(
-              begin: const Offset(0, 0.15),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(
-                parent: _staggerController,
-                curve: Interval(start, end, curve: Curves.easeOut),
-              ),
-            );
+            final slide =
+                Tween<Offset>(
+                  begin: const Offset(0, 0.15),
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(
+                    parent: _staggerController,
+                    curve: Interval(start, end, curve: Curves.easeOut),
+                  ),
+                );
 
             return AnimatedBuilder(
               animation: _staggerController,
               builder: (context, child) {
                 return FadeTransition(
                   opacity: opacity,
-                  child: SlideTransition(
-                    position: slide,
-                    child: child,
-                  ),
+                  child: SlideTransition(position: slide, child: child),
                 );
               },
               child: _ProductCard(product: products[index]),
@@ -602,10 +757,9 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
     if (widget.product.hasCustomization) {
       _showCustomizationSheet(context, ref);
     } else {
-      final added = ref.read(cartProvider.notifier).addItem(
-        widget.product,
-        maxQty: maxQty,
-      );
+      final added = ref
+          .read(cartProvider.notifier)
+          .addItem(widget.product, maxQty: maxQty);
       if (added && !disableAnim) {
         setState(() => _scale = 0.93);
         Future.delayed(const Duration(milliseconds: 80), () {
@@ -646,8 +800,9 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                   Expanded(
                     flex: 3,
                     child: ClipRRect(
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(10)),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(10),
+                      ),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -658,26 +813,38 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                   placeholder: (_, _) => Container(
                                     color: AppColors.posBg,
                                     child: const Center(
-                                        child: Icon(LucideIcons.coffee,
-                                            color: Colors.white30, size: 24)),
+                                      child: Icon(
+                                        LucideIcons.coffee,
+                                        color: Colors.white30,
+                                        size: 24,
+                                      ),
+                                    ),
                                   ),
                                   errorWidget: (_, _, _) => Container(
                                     color: AppColors.posBg,
                                     child: const Center(
-                                        child: Icon(LucideIcons.coffee,
-                                            color: Colors.white30, size: 24)),
+                                      child: Icon(
+                                        LucideIcons.coffee,
+                                        color: Colors.white30,
+                                        size: 24,
+                                      ),
+                                    ),
                                   ),
                                 )
                               : Container(
                                   color: AppColors.posBg,
                                   child: const Center(
-                                      child: Icon(LucideIcons.coffee,
-                                          color: Colors.white30, size: 24)),
+                                    child: Icon(
+                                      LucideIcons.coffee,
+                                      color: Colors.white30,
+                                      size: 24,
+                                    ),
+                                  ),
                                 ),
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 80),
-                            color: _isPressed 
-                                ? AppColors.reserve.withValues(alpha: 0.25) 
+                            color: _isPressed
+                                ? AppColors.reserve.withValues(alpha: 0.25)
                                 : Colors.transparent,
                           ),
                           if (isOutOfStock)
@@ -685,7 +852,10 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                               color: Colors.black.withValues(alpha: 0.55),
                               child: Center(
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.black.withValues(alpha: 0.7),
                                     borderRadius: BorderRadius.circular(4),
@@ -733,7 +903,9 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                           const SizedBox(height: 3),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.reserve,
                               borderRadius: BorderRadius.circular(6),
@@ -760,7 +932,10 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                   top: 4,
                   left: 4,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(4),
@@ -784,10 +959,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                   transitionBuilder: (child, animation) {
                     return ScaleTransition(
                       scale: animation,
-                      child: FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      ),
+                      child: FadeTransition(opacity: animation, child: child),
                     );
                   },
                   child: qtyInCart > 0 && !isOutOfStock
@@ -825,12 +997,12 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
     final product = widget.product;
     String? selectedTemp =
         product.customizationOptions?.temps.isNotEmpty == true
-            ? product.customizationOptions!.temps.first
-            : null;
+        ? product.customizationOptions!.temps.first
+        : null;
     String? selectedSize =
         product.customizationOptions?.sizes.isNotEmpty == true
-            ? product.customizationOptions!.sizes.first
-            : 'REGULAR';
+        ? product.customizationOptions!.sizes.first
+        : 'REGULAR';
 
     showModalBottomSheet(
       context: context,
@@ -846,27 +1018,43 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
               24,
               24,
               24,
-              MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.of(ctx).padding.bottom + 24,
+              MediaQuery.of(ctx).viewInsets.bottom +
+                  MediaQuery.of(ctx).padding.bottom +
+                  24,
             ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name,
-                      style: GoogleFonts.inter(
-                          fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+                  Text(
+                    product.name,
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text('Rp ${formatter.format(product.price)}',
-                      style: GoogleFonts.spaceMono(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white)),
+                  Text(
+                    'Rp ${formatter.format(product.price)}',
+                    style: GoogleFonts.spaceMono(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
                   const SizedBox(height: 20),
-                  if (product.customizationOptions?.temps.isNotEmpty == true) ...[
-                    Text('Temperature',
-                        style:
-                            GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                  if (product.customizationOptions?.temps.isNotEmpty ==
+                      true) ...[
+                    Text(
+                      'Temperature',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 10,
@@ -878,19 +1066,21 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                             duration: const Duration(milliseconds: 150),
                             curve: Curves.easeInOut,
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 10),
+                              horizontal: 20,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? (t == 'ICE'
-                                      ? AppColors.reserve
-                                      : AppColors.danger)
+                                        ? AppColors.reserve
+                                        : AppColors.danger)
                                   : AppColors.posCardBg,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isSelected
                                     ? (t == 'ICE'
-                                        ? AppColors.reserve
-                                        : AppColors.danger)
+                                          ? AppColors.reserve
+                                          : AppColors.danger)
                                     : AppColors.posDivider,
                                 width: isSelected ? 2 : 1,
                               ),
@@ -905,8 +1095,8 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                   size: 16,
                                   color: isSelected
                                       ? (t == 'ICE'
-                                          ? Colors.black
-                                          : Colors.white)
+                                            ? Colors.black
+                                            : Colors.white)
                                       : Colors.grey.shade500,
                                 ),
                                 const SizedBox(width: 6),
@@ -918,8 +1108,8 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                     letterSpacing: 1,
                                     color: isSelected
                                         ? (t == 'ICE'
-                                            ? Colors.black
-                                            : Colors.white)
+                                              ? Colors.black
+                                              : Colors.white)
                                         : Colors.grey.shade600,
                                   ),
                                 ),
@@ -931,10 +1121,16 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                     ),
                     const SizedBox(height: 20),
                   ],
-                  if (product.customizationOptions?.sizes.isNotEmpty == true) ...[
-                    Text('Size',
-                        style:
-                            GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                  if (product.customizationOptions?.sizes.isNotEmpty ==
+                      true) ...[
+                    Text(
+                      'Size',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 10,
@@ -946,7 +1142,9 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                             duration: const Duration(milliseconds: 150),
                             curve: Curves.easeInOut,
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 10),
+                              horizontal: 20,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? AppColors.reserve.withValues(alpha: 0.2)
@@ -982,7 +1180,9 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                     child: ElevatedButton(
                       onPressed: () {
                         final maxQty = ref.read(stockByIdProvider(product.id));
-                        ref.read(cartProvider.notifier).addItem(
+                        ref
+                            .read(cartProvider.notifier)
+                            .addItem(
                               product,
                               temp: selectedTemp,
                               size: selectedSize,
@@ -994,12 +1194,16 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                         backgroundColor: AppColors.reserve,
                         foregroundColor: Colors.black,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      child: Text('ADD TO CART',
-                          style: GoogleFonts.spaceMono(
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 3)),
+                      child: Text(
+                        'ADD TO CART',
+                        style: GoogleFonts.spaceMono(
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 3,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1028,7 +1232,9 @@ class _ShiftStatusBadge extends ConsumerWidget {
 
     String label = isOpen ? 'OPEN' : 'NO SHIFT';
     if (isOpen && shiftState.currentShift != null) {
-      final duration = DateTime.now().difference(shiftState.currentShift!.startTime);
+      final duration = DateTime.now().difference(
+        shiftState.currentShift!.startTime,
+      );
       final h = duration.inHours;
       final m = duration.inMinutes % 60;
       label = 'OPEN • ${h}j ${m}m';

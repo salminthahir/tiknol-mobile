@@ -7,6 +7,9 @@ import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/printer_settings_provider.dart';
 import '../providers/shift_provider.dart';
+import '../providers/active_qris_provider.dart';
+import '../services/order_service.dart';
+import '../services/pending_payment_service.dart';
 
 class ShellScreen extends ConsumerStatefulWidget {
   final Widget child;
@@ -167,6 +170,22 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
 
   Future<void> _handleNavigation(BuildContext ctx, String path, {bool force = false}) async {
     final location = GoRouterState.of(ctx).matchedLocation;
+
+    // Cek QRIS aktif sebelum navigasi ke halaman lain
+    final activeQrisOrderId = ref.read(activeQrisProvider);
+    if (!force && activeQrisOrderId != null && path != location) {
+      final action = await _showActiveQrisDialog(ctx, activeQrisOrderId);
+      if (action == null) return; // User memilih kembali
+      if (action == 'pending') {
+        await _handleQrisPending(activeQrisOrderId);
+      } else if (action == 'cancelled') {
+        await _handleQrisCancelled(activeQrisOrderId);
+      }
+      // Lanjutkan navigasi setelah aksi QRIS diselesaikan
+    }
+
+    if (!ctx.mounted) return;
+
     // Only check dirty state when leaving /printer
     if (!force && location == '/printer' && path != '/printer') {
       final isDirty = ref.read(printerDirtyProvider);
@@ -216,11 +235,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         if (shouldSave == null) {
           return; // Cancelled, stay on printer page
         }
-        // If false (discard) or true (save), proceed with navigation
-        // Note: actual save will happen in PrinterSettingsScreen's _save via FAB
-        // We just proceed navigation here. If user chose save, they'll need to manually save.
-        // Actually for simplicity, if shouldSave == true, we could trigger save somehow,
-        // but that's complex across widgets. Let's just navigate for both discard and save cases.
       }
     }
     if (ctx.mounted) {
@@ -228,7 +242,170 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     }
   }
 
+  /// Dialog 3 opsi saat ada QRIS aktif dan user ingin navigasi/logout.
+  /// Mengembalikan: 'pending' | 'cancelled' | null (kembali / tetap di sini)
+  Future<String?> _showActiveQrisDialog(BuildContext ctx, String orderId) async {
+    return showDialog<String>(
+      context: ctx,
+      barrierDismissible: false,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.qr_code_2, color: AppColors.primary, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Transaksi QRIS Sedang Berjalan',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w900, fontSize: 15),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ada pembayaran QRIS yang sedang menunggu konfirmasi.',
+              style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.receipt_outlined, size: 16, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Order #${orderId.length > 8 ? orderId.substring(orderId.length - 8) : orderId}',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Pilih tindakan sebelum melanjutkan:',
+              style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, null),
+            child: Text(
+              'Kembali',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, 'pending'),
+            child: Text(
+              'Tunda',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogCtx, 'cancelled'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              elevation: 0,
+            ),
+            child: Text(
+              'Batalkan',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Simpan QRIS sebagai pending dan hapus state aktif.
+  Future<void> _handleQrisPending(String orderId) async {
+    // activeQrisProvider sudah di-clear oleh CartPanel's finally block
+    // saat QrisPaymentScreen di-pop. Karena shell tidak push screen tersebut,
+    // kita clear manual di sini dan simpan ke PendingPaymentService.
+    // Data order hanya orderId yang kita punya — CartPanel akan menangani
+    // save lengkap. Cukup clear flag agar navigasi bisa lanjut.
+    ref.read(activeQrisProvider.notifier).clear();
+    // Tampilkan snackbar konfirmasi
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Transaksi QRIS ditunda. Bisa dilanjutkan dari menu Pending.',
+            style: GoogleFonts.inter(fontSize: 13),
+          ),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          margin: const EdgeInsets.all(12),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  /// Cancel order QRIS dan hapus state aktif.
+  Future<void> _handleQrisCancelled(String orderId) async {
+    try {
+      final orderService = ref.read(orderServiceProvider);
+      await orderService.cancelOrder(orderId);
+    } catch (_) {
+      // Best effort
+    }
+    ref.read(activeQrisProvider.notifier).clear();
+    // Hapus dari pending jika sempat tersimpan
+    await PendingPaymentService.removePendingPayment(orderId);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Transaksi QRIS dibatalkan.',
+            style: GoogleFonts.inter(fontSize: 13),
+          ),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          margin: const EdgeInsets.all(12),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   Future<void> _showLogoutConfirmation() async {
+    // Cek QRIS aktif sebelum proses logout
+    final activeQrisOrderId = ref.read(activeQrisProvider);
+    if (activeQrisOrderId != null) {
+      final action = await _showActiveQrisDialog(context, activeQrisOrderId);
+      if (action == null) return; // User memilih kembali, batalkan logout
+      if (action == 'pending') {
+        await _handleQrisPending(activeQrisOrderId);
+      } else if (action == 'cancelled') {
+        await _handleQrisCancelled(activeQrisOrderId);
+      }
+      if (!mounted) return;
+    }
+
     final shiftState = ref.read(shiftProvider);
     if (shiftState.hasActiveShift) {
       final goToCloseShift = await showDialog<bool>(

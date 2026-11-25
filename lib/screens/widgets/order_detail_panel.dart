@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../models/cart_item.dart';
 import '../../models/payment_status.dart';
 import '../../models/product.dart';
+import '../../providers/active_qris_provider.dart';
 import '../../providers/history_provider.dart';
 import '../../services/order_service.dart';
 import '../../services/pending_payment_service.dart';
@@ -16,28 +17,129 @@ import '../qris_payment_screen.dart';
 import '../../services/receipt_service.dart';
 import '../../services/receipt_template_service.dart';
 
-class OrderDetailPanel extends ConsumerWidget {
+class OrderDetailPanel extends ConsumerStatefulWidget {
   final Map<String, dynamic> order;
   const OrderDetailPanel({super.key, required this.order});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrderDetailPanel> createState() => _OrderDetailPanelState();
+}
+
+class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
+  // State lokal untuk pending QRIS — menggantikan FutureBuilder agar bisa di-refresh
+  PendingPayment? _pendingPayment;
+  bool _pendingLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPendingPayment();
+  }
+
+  @override
+  void didUpdateWidget(OrderDetailPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Reload state jika order yang dipilih berubah (untuk tablet layout)
+    if (oldWidget.order['id'] != widget.order['id'] || 
+        oldWidget.order['status'] != widget.order['status']) {
+      setState(() {
+        _pendingLoaded = false;
+        _pendingPayment = null;
+      });
+      _loadPendingPayment();
+    }
+  }
+
+  Future<void> _loadPendingPayment() async {
+    final id = widget.order['id']?.toString() ?? '';
+    final status = widget.order['status']?.toString() ?? '';
+    if (status != 'PENDING' || id.isEmpty) {
+      if (mounted) setState(() => _pendingLoaded = true);
+      return;
+    }
+    final pending = await PendingPaymentService.getPendingPayment(id);
+    if (mounted) {
+      setState(() {
+        _pendingPayment = pending;
+        _pendingLoaded = true;
+      });
+    }
+  }
+
+  Future<void> _openQrisScreen() async {
+    final pending = _pendingPayment;
+    if (pending == null) return;
+
+    // Tandai QRIS aktif agar ShellScreen bisa intercept navigasi/logout
+    ref.read(activeQrisProvider.notifier).setActive(pending.orderId);
+
+    final String? result;
+    try {
+      result = await Navigator.push<String?>(
+        context,
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => QrisPaymentScreen(
+            orderId: pending.orderId,
+            qrString: pending.qrString,
+            amount: pending.amount,
+            expiryMinutes: pending.expiryMinutes,
+            customerName: pending.customerName,
+          ),
+        ),
+      );
+    } finally {
+      ref.read(activeQrisProvider.notifier).clear();
+    }
+
+    if (!mounted) return;
+
+    if (result == 'paid') {
+      // Pembayaran sukses — hapus dari pending storage, refresh history
+      await PendingPaymentService.removePendingPayment(pending.orderId);
+      setState(() => _pendingPayment = null);
+      ref.read(historyProvider.notifier).fetch();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pembayaran berhasil dikonfirmasi.'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } else if (result == 'cancelled') {
+      // Dibatalkan — hapus dari pending storage, refresh history
+      await PendingPaymentService.removePendingPayment(pending.orderId);
+      setState(() => _pendingPayment = null);
+      ref.read(historyProvider.notifier).fetch();
+    } else if (result == 'pending') {
+      // Ditunda lagi — data masih ada di storage, tombol tetap tampil
+      // Reload untuk memastikan data fresh (misalnya timestamp diperbarui)
+      await _loadPendingPayment();
+    } else {
+      // null atau hasil lain — refresh saja untuk sinkronisasi
+      await _loadPendingPayment();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final fmt = NumberFormat('#,###', 'id');
     final dateFmt = DateFormat('dd MMM yyyy, HH:mm');
 
-    final id = order['id']?.toString() ?? '-';
-    final total = _parseNum(order['totalAmount']);
-    final subtotal = _parseNum(order['subtotal']);
-    final discount = _parseNum(order['discountAmount']);
-    final status = order['status']?.toString() ?? '';
-    final payment = order['paymentType']?.toString() ?? '-';
-    final customer = order['customerName']?.toString() ?? 'Customer';
-    final cashier = order['cashierName']?.toString();
-    final orderType = order['orderType']?.toString() ?? 'DINE_IN';
-    final createdRaw = order['createdAt']?.toString();
+    final id = widget.order['id']?.toString() ?? '-';
+    final total = _parseNum(widget.order['totalAmount']);
+    final subtotal = _parseNum(widget.order['subtotal']);
+    final discount = _parseNum(widget.order['discountAmount']);
+    final status = widget.order['status']?.toString() ?? '';
+    final payment = widget.order['paymentType']?.toString() ?? '-';
+    final customer = widget.order['customerName']?.toString() ?? 'Customer';
+    final cashier = widget.order['cashierName']?.toString();
+    final orderType = widget.order['orderType']?.toString() ?? 'DINE_IN';
+    final createdRaw = widget.order['createdAt']?.toString();
     final createdAt = createdRaw != null ? DateTime.tryParse(createdRaw)?.toLocal() : null;
-    final items = _parseItems(order['items']);
-    final voucher = order['voucher'] as Map<String, dynamic>?;
+    final items = _parseItems(widget.order['items']);
+    final voucher = widget.order['voucher'] as Map<String, dynamic>?;
 
     final statusInfo = _getStatusInfo(status);
     final payInfo = _getPaymentInfo(payment);
@@ -65,33 +167,44 @@ class OrderDetailPanel extends ConsumerWidget {
 
           // ═══ ACTION BUTTON ═══
           if (status == 'PENDING')
-            FutureBuilder<PendingPayment?>(
-              future: PendingPaymentService.getPendingPayment(id),
-              builder: (context, snapshot) {
-                final pending = snapshot.data;
-                return Column(
-                  children: [
-                    if (pending != null) ...[
-                      _buildContinuePaymentButton(context, ref, pending),
-                      const SizedBox(height: 12),
-                    ],
-                    Row(
-                      children: [
-                        Expanded(child: _buildCheckStatusButton(context, ref, id)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _buildManualConfirmButton(context, ref, id, total.toInt())),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _buildReprintButton(context),
-                  ],
-                );
-              },
-            )
+            _buildPendingActions(id, total.toInt())
           else
-            _buildReprintButton(context),
+            _buildReprintButton(),
         ],
       ),
+    );
+  }
+
+  // ═══════════════════════════════════════════════
+  // PENDING ACTIONS — state-driven, no FutureBuilder
+  // ═══════════════════════════════════════════════
+  Widget _buildPendingActions(String orderId, int total) {
+    // Tampilkan loading kecil selagi cek SharedPreferences pertama kali
+    if (!_pendingLoaded) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        if (_pendingPayment != null) ...[
+          _buildContinuePaymentButton(),
+          const SizedBox(height: 12),
+        ],
+        Row(
+          children: [
+            Expanded(child: _buildCheckStatusButton(orderId)),
+            const SizedBox(width: 8),
+            Expanded(child: _buildManualConfirmButton(orderId, total)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _buildReprintButton(),
+      ],
     );
   }
 
@@ -431,7 +544,7 @@ class OrderDetailPanel extends ConsumerWidget {
   // ═══════════════════════════════════════════════
   // REPRINT BUTTON
   // ═══════════════════════════════════════════════
-  Widget _buildReprintButton(BuildContext context) {
+  Widget _buildReprintButton() {
     return SizedBox(
       width: double.infinity,
       height: 48,
@@ -459,7 +572,7 @@ class OrderDetailPanel extends ConsumerWidget {
             );
 
             final template = await ReceiptTemplateService.load();
-            final rawItems = _parseItems(order['items']);
+            final rawItems = _parseItems(widget.order['items']);
             final items = rawItems.map((raw) {
               final custom = raw['custom'] as Map<String, dynamic>?;
               final product = Product(
@@ -476,19 +589,19 @@ class OrderDetailPanel extends ConsumerWidget {
               );
             }).toList();
 
-            final branch = order['branch'] as Map<String, dynamic>?;
+            final branch = widget.order['branch'] as Map<String, dynamic>?;
             final branchName = branch?['name']?.toString() ?? '';
 
             final bytes = await ReceiptGenerator.generateEscPosBytes(
-              orderId: order['id']?.toString() ?? '',
+              orderId: widget.order['id']?.toString() ?? '',
               items: items,
-              subtotal: _parseNum(order['subtotal']).toInt(),
-              discount: _parseNum(order['discountAmount']).toInt(),
-              total: _parseNum(order['totalAmount']).toInt(),
-              paymentType: order['paymentType']?.toString() ?? '',
-              cashierName: order['cashierName']?.toString() ?? '',
+              subtotal: _parseNum(widget.order['subtotal']).toInt(),
+              discount: _parseNum(widget.order['discountAmount']).toInt(),
+              total: _parseNum(widget.order['totalAmount']).toInt(),
+              paymentType: widget.order['paymentType']?.toString() ?? '',
+              cashierName: widget.order['cashierName']?.toString() ?? '',
               branchName: branchName,
-              customerName: order['customerName']?.toString(),
+              customerName: widget.order['customerName']?.toString(),
               template: template,
             );
             await printer.sendBytes(bytes.toList());
@@ -532,40 +645,15 @@ class OrderDetailPanel extends ConsumerWidget {
     );
   }
 
-  Widget _buildContinuePaymentButton(BuildContext context, WidgetRef ref, PendingPayment pending) {
+  // ═══════════════════════════════════════════════
+  // CONTINUE PAYMENT BUTTON — state-driven
+  // ═══════════════════════════════════════════════
+  Widget _buildContinuePaymentButton() {
     return SizedBox(
       width: double.infinity,
       height: 48,
       child: ElevatedButton.icon(
-        onPressed: () async {
-          final result = await Navigator.push<String?>(
-            context,
-            MaterialPageRoute(
-              fullscreenDialog: true,
-              builder: (_) => QrisPaymentScreen(
-                orderId: pending.orderId,
-                qrString: pending.qrString,
-                amount: pending.amount,
-                expiryMinutes: pending.expiryMinutes,
-                customerName: pending.customerName,
-              ),
-            ),
-          );
-
-          // Refresh history so paid/cancelled status is reflected.
-          if (context.mounted) {
-            ref.read(historyProvider.notifier).fetch();
-          }
-
-          if (result == 'paid' && context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Pembayaran berhasil dikonfirmasi.'),
-                backgroundColor: AppColors.success,
-              ),
-            );
-          }
-        },
+        onPressed: _openQrisScreen,
         icon: const Icon(LucideIcons.qrCode, size: 16, color: Colors.white),
         label: Text(
           'LANJUTKAN PEMBAYARAN',
@@ -587,7 +675,7 @@ class OrderDetailPanel extends ConsumerWidget {
     );
   }
 
-  Widget _buildCheckStatusButton(BuildContext context, WidgetRef ref, String orderId) {
+  Widget _buildCheckStatusButton(String orderId) {
     return SizedBox(
       height: 48,
       child: OutlinedButton.icon(
@@ -598,9 +686,9 @@ class OrderDetailPanel extends ConsumerWidget {
             );
             final orderService = ref.read(orderServiceProvider);
             final status = await orderService.checkPaymentStatus(orderId);
-            
+
             if (!context.mounted) return;
-            
+
             if (status == PaymentStatus.paid) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Status: SUDAH DIBAYAR!'), backgroundColor: AppColors.success),
@@ -632,7 +720,7 @@ class OrderDetailPanel extends ConsumerWidget {
     );
   }
 
-  Widget _buildManualConfirmButton(BuildContext context, WidgetRef ref, String orderId, int amount) {
+  Widget _buildManualConfirmButton(String orderId, int amount) {
     return SizedBox(
       height: 48,
       child: OutlinedButton.icon(
@@ -777,3 +865,4 @@ class _PaymentInfo {
   final IconData icon;
   _PaymentInfo(this.label, this.icon);
 }
+

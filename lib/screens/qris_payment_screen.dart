@@ -42,14 +42,8 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
   int _pollAttempts = 0;
   static const int _maxPollAttempts = 120; // 10 minutes at 5s intervals
   
-  // ANTI-SPAM FIELDS
-  final Set<String> _recentChecks = {}; // Track recent checks per device
-  static const int checkWindowMs = 3000; // Only allow new check if > 3 seconds passed
-  static const int maxRecentChecks = 10; // Max 10 rapid checks window
-  
   // LAST CHECK TIMESTAMPS
   DateTime? _lastCheckedAt;
-  DateTime _cooldownEndTime = DateTime(1); // Never in cooldown initially
   
   @override
   void initState() {
@@ -88,51 +82,12 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
     });
   }
 
-  // ✅ ANTI-SPAM CHECK: Validate before allowing manual check
-  bool _canCheckPayment() {
-    final now = DateTime.now();
-    
-    // Check 1: Is still in cooldown period from last check?
-    if (now.isBefore(_cooldownEndTime)) {
-      return false;
-    }
-    
-    // Check 2: Clean up old entries (older than window)
-    _recentChecks.removeWhere((timestamp) => 
-      now.difference(DateTime.parse(timestamp)).inMilliseconds > checkWindowMs
-    );
-    
-    // Check 3: Are we at max rapid checks already?
-    return _recentChecks.length < maxRecentChecks;
-  }
-
-  void _recordRecentCheck() {
-    // Record timestamp of this check
-    _recentChecks.add(DateTime.now().toIso8601String());
-  }
-
-  void _setCooldown(int seconds) {
-    _cooldownEndTime = DateTime.now().add(Duration(seconds: seconds));
-  }
-
-  // ✅ FIXED: Manual Check Handler with Anti-Spam Protection
-  // FIX #1: Set cooldown BEFORE API call to prevent race condition
-  // FIX #2: Remove dialog showing after result received (causes loop)
+  // ✅ FIXED: Manual Check Handler without annoying anti-spam delay
   Future<void> _manualCheck() async {
-    // ANTI-SPAM: Reject if spam detection triggered
-    if (!_canCheckPayment()) {
-      _showSpamWarning();
-      return;
-    }
-    
     if (_paymentStatus != 'PENDING' || _manualRefreshInProgress) {
       return;
     }
 
-    // Set cooldown IMMEDIATELY to prevent rapid taps
-    _recordRecentCheck();
-    _setCooldown(2); // Increased to 2 seconds for safety
-    
     setState(() => _manualRefreshInProgress = true);
 
     try {
@@ -149,7 +104,6 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
       if (status == PaymentStatus.paid) {
         _handlePaymentSuccess();
       } else {
-        // Just show status, NO additional loading indicator (avoid recursion)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Status: ${status.name.toUpperCase()}'),
@@ -186,48 +140,6 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
         setState(() => _manualRefreshInProgress = false);
       }
     }
-  }
-
-  // ANTI-SPAM WARNING DIALOG
-  void _showSpamWarning() {
-    final remaining = _cooldownEndTime.difference(DateTime.now()).inSeconds;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.info_outline, color: AppColors.primary),
-            const SizedBox(width: 8),
-            Text(
-              'Mohon Tunggu...',
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Silakan tunggu $remaining s sebelum memeriksa ulang.',
-              style: GoogleFonts.inter(fontSize: 14, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Memeriksa terlalu sering dapat membebani sistem.',
-              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Oke'),
-          ),
-        ],
-      ),
-    );
   }
 
   void _startPolling() {
@@ -456,6 +368,112 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
     Navigator.pop(context, 'cancelled');
   }
 
+  /// Konfirmasi kedua sebelum membatalkan transaksi.
+  /// Mengembalikan true jika user benar-benar konfirmasi batal.
+  Future<bool> _showCancelConfirmDialog() async {
+    final formatter = NumberFormat('#,###', 'id');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Icon(Icons.delete_outline, color: AppColors.danger, size: 22),
+            const SizedBox(width: 8),
+            Text(
+              'Batalkan Transaksi?',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Transaksi ini akan dibatalkan dan tidak bisa dipulihkan.',
+              style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.danger.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.danger.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.receipt_long_outlined, size: 18, color: AppColors.danger),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Order #${widget.orderId.length > 8 ? widget.orderId.substring(widget.orderId.length - 8) : widget.orderId}',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          'Rp ${formatter.format(widget.amount)}',
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.danger,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Jika ingin membayar nanti, pilih "Tunda" dari tombol kembali.',
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'Kembali',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              elevation: 0,
+            ),
+            child: Text(
+              'Ya, Batalkan',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Future<bool> _showExitDialog() async {
     final choice = await showDialog<String>(
       context: context,
@@ -471,6 +489,16 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
         ),
         actions: [
           TextButton(
+            onPressed: () => Navigator.pop(ctx, 'stay'),
+            child: Text(
+              'Tetap di sini',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          TextButton(
             onPressed: () => Navigator.pop(ctx, 'pending'),
             child: Text(
               'Tunda',
@@ -483,7 +511,7 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'cancelled'),
             child: Text(
-              'Batal',
+              'Batalkan',
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700,
                 color: AppColors.danger,
@@ -498,10 +526,17 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
       await _onPendingExit();
       return false;
     } else if (choice == 'cancelled') {
-      await _onCancelExit();
-      return false;
+      // Konfirmasi kedua sebelum benar-benar membatalkan
+      if (!mounted) return true;
+      final reallyCancel = await _showCancelConfirmDialog();
+      if (reallyCancel) {
+        await _onCancelExit();
+        return false;
+      }
+      // User batal dari konfirmasi — tetap di screen
+      return true;
     }
-    return true; // User dismissed dialog — stay on screen
+    return true; // 'stay' atau dismiss — tetap di screen
   }
 
   String _formatTime(int seconds) {
@@ -521,38 +556,47 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
   Widget build(BuildContext context) {
     final formatter = NumberFormat('#,###', 'id');
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
+    return PopScope(
+      // Hanya izinkan pop jika transaksi sudah selesai (bukan PENDING)
+      canPop: _paymentStatus != 'PENDING',
+      onPopInvokedWithResult: (didPop, _) async {
+        if (!didPop && _paymentStatus == 'PENDING') {
+          await _showExitDialog();
+        }
+      },
+      child: Scaffold(
         backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () async {
-            await _showExitDialog();
-          },
-        ),
-        title: Text(
-          'QRIS Payment',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w800,
-            fontSize: 16,
-            color: Colors.black,
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.close, color: Colors.black),
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
             onPressed: () async {
               await _showExitDialog();
             },
           ),
-        ],
+          title: Text(
+            'QRIS Payment',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+              color: Colors.black,
+            ),
+          ),
+          centerTitle: true,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.close, color: Colors.black),
+              onPressed: () async {
+                await _showExitDialog();
+              },
+            ),
+          ],
+        ),
+        body: _paymentStatus == 'PENDING'
+            ? _buildPendingState(formatter)
+            : _buildResultState(formatter),
       ),
-      body: _paymentStatus == 'PENDING'
-          ? _buildPendingState(formatter)
-          : _buildResultState(formatter),
     );
   }
 
@@ -769,30 +813,40 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
 
           const SizedBox(height: 16),
 
-          // ✅ IMPROVED: Manual Check Button (WITH ANTI-SPAM)
+          // ✅ IMPROVED: Action Buttons in a single Row
           if (_paymentStatus == 'PENDING')
-            _buildManualCheckButton(),
-
-          if (_showManualButton && _paymentStatus == 'PENDING') ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _isSubmittingManual ? null : _showManualConfirmDialog,
-              icon: _isSubmittingManual
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textSecondary),
-                    )
-                  : const Icon(Icons.help_outline, size: 18),
-              label: Text(_isSubmittingManual ? 'Memproses...' : 'Pelanggan sudah membayar?'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textSecondary,
-                side: BorderSide(color: Colors.grey.shade400),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildManualCheckButton(),
+                ),
+                if (_showManualButton) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isSubmittingManual ? null : _showManualConfirmDialog,
+                      icon: _isSubmittingManual
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textSecondary),
+                            )
+                          : const Icon(Icons.help_outline, size: 16),
+                      label: Text(
+                        _isSubmittingManual ? 'Memproses...' : 'Manual',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                        side: BorderSide(color: Colors.grey.shade400),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
 
           const SizedBox(height: 16),
 
@@ -822,7 +876,12 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => _onCancelExit(),
+                  onPressed: () async {
+                    final confirmed = await _showCancelConfirmDialog();
+                    if (confirmed && mounted) {
+                      await _onCancelExit();
+                    }
+                  },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.danger,
                     side: BorderSide(color: AppColors.danger.withValues(alpha: 0.3)),
@@ -832,7 +891,7 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text(
-                    'Batal',
+                    'Batalkan',
                     style: GoogleFonts.inter(
                       fontWeight: FontWeight.w800,
                       fontSize: 14,
@@ -848,7 +907,6 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
   }
 
   Widget _buildManualCheckButton() {
-    // FIX #4: Add explicit check for manual refresh in progress
     if (_manualRefreshInProgress) {
       return OutlinedButton(
         onPressed: null, // Disabled
@@ -856,94 +914,20 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
           foregroundColor: AppColors.textSecondary,
           side: BorderSide(color: Colors.grey.shade400),
           backgroundColor: Colors.grey.shade100,
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const SizedBox(
-              width: 20,
-              height: 20,
+              width: 16,
+              height: 16,
               child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
             ),
-            const SizedBox(width: 12),
-            Text(
-              'Sedang memeriksa...',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    
-    // Check cooldown period
-    final now = DateTime.now();
-    final cooldownRemaining = _cooldownEndTime.difference(now);
-    
-    if (cooldownRemaining.inMilliseconds > 0) {
-      return OutlinedButton(
-        onPressed: null, // Disabled
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textSecondary,
-          side: BorderSide(color: Colors.grey.shade400),
-          backgroundColor: Colors.grey.shade100,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.primary, width: 2),
-              ),
-              child: Icon(
-                Icons.timer_outlined,
-                size: 14,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Tunggu ${cooldownRemaining.inSeconds}s lagi...',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    
-    // Check anti-spam from rapid taps
-    if (!_canCheckPayment()) {
-      return OutlinedButton(
-        onPressed: null, // Disabled
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textSecondary,
-          side: BorderSide(color: Colors.grey.shade400),
-          backgroundColor: Colors.grey.shade100,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.block, size: 20, color: AppColors.textSecondary),
             const SizedBox(width: 8),
             Text(
-              'Terlalu sering tap!',
+              'Memeriksa...',
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
@@ -958,14 +942,19 @@ class _QrisPaymentScreenState extends ConsumerState<QrisPaymentScreen> {
     // Normal enabled state
     return ElevatedButton.icon(
       onPressed: _manualCheck,
-      icon: const Icon(Icons.refresh, size: 18),
-      label: const Text('Periksa Sekarang'),
+      icon: const Icon(Icons.refresh, size: 16),
+      label: Text(
+        'Periksa Sekarang',
+        style: GoogleFonts.inter(
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+        ),
+      ),
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        elevation: 2,
-        shadowColor: AppColors.primary.withValues(alpha: 0.3),
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );

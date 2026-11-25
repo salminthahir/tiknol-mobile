@@ -49,7 +49,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Should show categories
-      expect(find.text('ALL'), findsOneWidget);
+      expect(find.text('Semua'), findsOneWidget);
       expect(find.text('COFFEE'), findsOneWidget);
       expect(find.text('NON-COFFEE'), findsOneWidget);
       expect(find.text('SNACK'), findsOneWidget);

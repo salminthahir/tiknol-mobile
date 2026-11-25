@@ -20,6 +20,7 @@ import '../../services/receipt_template_service.dart';
 import '../../models/cart_item.dart';
 import '../../models/payment_status.dart';
 import '../../services/pending_payment_service.dart';
+import '../../providers/active_qris_provider.dart';
 import '../payment_webview.dart';
 import '../qris_payment_screen.dart';
 
@@ -588,21 +589,44 @@ class _CartPanelState extends ConsumerState<CartPanel> {
       // server verification below.
       String? paymentResult;
       if (qrString.isNotEmpty) {
-        paymentResult = await Navigator.push<String?>(
-          context,
-          MaterialPageRoute(
-            fullscreenDialog: true,
-            builder: (_) => QrisPaymentScreen(
-              orderId: orderId,
-              qrString: qrString,
-              amount: amount,
-              expiryMinutes: expiryPeriod,
-              customerName: _customerNameController.text.isEmpty
-                  ? 'Customer POS'
-                  : _customerNameController.text,
-            ),
+        // Simpan ke pending payment LEBIH AWAL (preemptive save).
+        // Ini memastikan jika app tertutup paksa atau user navigasi via NavRail
+        // (yang secara paksa menghancurkan route tanpa Navigator.pop), data sudah aman.
+        await PendingPaymentService.savePendingPayment(
+          PendingPayment(
+            orderId: orderId,
+            qrString: qrString,
+            amount: amount,
+            expiryMinutes: expiryPeriod,
+            customerName: _customerNameController.text.isEmpty
+                ? 'Customer POS'
+                : _customerNameController.text,
+            createdAt: DateTime.now(),
           ),
         );
+
+        // Tandai QRIS aktif secara global agar NavRail & Logout bisa intercept
+        ref.read(activeQrisProvider.notifier).setActive(orderId);
+        try {
+          paymentResult = await Navigator.push<String?>(
+            context,
+            MaterialPageRoute(
+              fullscreenDialog: true,
+              builder: (_) => QrisPaymentScreen(
+                orderId: orderId,
+                qrString: qrString,
+                amount: amount,
+                expiryMinutes: expiryPeriod,
+                customerName: _customerNameController.text.isEmpty
+                    ? 'Customer POS'
+                    : _customerNameController.text,
+              ),
+            ),
+          );
+        } finally {
+          // Hapus flag aktif QRIS setelah screen di-pop dalam kondisi apapun
+          ref.read(activeQrisProvider.notifier).clear();
+        }
       } else {
         // Fallback to WebView if qrString not available
         await Navigator.push<void>(
