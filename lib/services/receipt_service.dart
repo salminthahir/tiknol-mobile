@@ -8,6 +8,10 @@ import '../models/receipt_template.dart';
 
 class ReceiptGenerator {
   /// Generate ESC/POS bytes for thermal printer (58mm = 32 chars default).
+  ///
+  /// [unitPrices] memetakan id produk ke harga satuan yang benar-benar dipakai
+  /// pada transaksi. Untuk order GRAB nilainya berasal dari harga Grab (atau
+  /// fallback POS), bukan `product.price` di cart.
   static Future<Uint8List> generateEscPosBytes({
     required String orderId,
     required List<CartItem> items,
@@ -18,6 +22,8 @@ class ReceiptGenerator {
     required String cashierName,
     required String branchName,
     String? customerName,
+    Map<String, int>? unitPrices,
+    int fallbackItemCount = 0,
     required ReceiptTemplate template,
   }) async {
     final profile = await CapabilityProfile.load();
@@ -106,7 +112,7 @@ class ReceiptGenerator {
     for (final item in items) {
       final name = item.displayName;
       final qty = item.qty;
-      final price = item.product.price;
+      final price = unitPrices?[item.product.id] ?? item.product.price;
       final itemTotal = qty * price;
 
       bytes += generator.text(name, styles: PosStyles(align: PosAlign.left, bold: template.bold));
@@ -156,6 +162,11 @@ class ReceiptGenerator {
         PosColumn(text: paymentType, width: 6, styles: PosStyles(align: PosAlign.right, bold: template.bold)),
       ]);
     }
+    // Penanda harga: pelanggan platform membayar harga Grab, tapi item yang
+    // harganya belum diatur ikut tercatat pakai harga POS.
+    if (paymentType == 'GRAB' && fallbackItemCount > 0) {
+      bytes += generator.text('$fallbackItemCount item tanpa harga Grab', styles: PosStyles(align: PosAlign.left, bold: template.bold));
+    }
 
     bytes += generator.text('--------------------------------', styles: PosStyles(align: PosAlign.left));
 
@@ -186,6 +197,8 @@ class ReceiptGenerator {
     required String cashierName,
     required String branchName,
     String? customerName,
+    Map<String, int>? unitPrices,
+    int fallbackItemCount = 0,
     required ReceiptTemplate template,
   }) {
     const width = 32;
@@ -236,7 +249,7 @@ class ReceiptGenerator {
     for (final item in items) {
       final name = item.displayName;
       final qty = item.qty;
-      final price = item.product.price;
+      final price = unitPrices?[item.product.id] ?? item.product.price;
       final itemTotal = qty * price;
       buf.writeln(name);
       if (template.itemFormat == ReceiptItemFormat.qtyXpriceTotal) {
@@ -259,6 +272,9 @@ class ReceiptGenerator {
     }
     if (template.showPaymentType) {
       buf.writeln(justifyText('Bayar:', paymentType));
+    }
+    if (paymentType == 'GRAB' && fallbackItemCount > 0) {
+      buf.writeln('$fallbackItemCount item tanpa harga Grab');
     }
 
     buf.writeln(lineDash());

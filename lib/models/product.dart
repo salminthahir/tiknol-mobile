@@ -6,6 +6,7 @@ class Product {
   final String? description;
   final int price;
   final int? branchPrice;
+  final int? grabPrice;
   final String category;
   final String? image;
   final bool isAvailable;
@@ -18,6 +19,7 @@ class Product {
     this.description,
     required this.price,
     this.branchPrice,
+    this.grabPrice,
     required this.category,
     this.image,
     this.isAvailable = true,
@@ -43,7 +45,8 @@ class Product {
       name: json['name'] ?? '',
       description: json['description'] as String?,
       price: json['price'] ?? 0,
-      branchPrice: json['branchPrice'] as int?,
+      branchPrice: (json['branchPrice'] as num?)?.toInt(),
+      grabPrice: (json['grabPrice'] as num?)?.toInt(),
       category: json['category'] ?? 'OTHER',
       image: imageUrl,
       isAvailable: json['isAvailable'] ?? true,
@@ -61,6 +64,7 @@ class Product {
       'description': description,
       'price': price,
       'branchPrice': branchPrice,
+      'grabPrice': grabPrice,
       'category': category,
       'image': image,
       'isAvailable': isAvailable,
@@ -78,6 +82,7 @@ class Product {
     Object? description = _unset,
     int? price,
     Object? branchPrice = _unset,
+    Object? grabPrice = _unset,
     String? category,
     Object? image = _unset,
     bool? isAvailable,
@@ -90,6 +95,7 @@ class Product {
       description: identical(description, _unset) ? this.description : description as String?,
       price: price ?? this.price,
       branchPrice: identical(branchPrice, _unset) ? this.branchPrice : branchPrice as int?,
+      grabPrice: identical(grabPrice, _unset) ? this.grabPrice : grabPrice as int?,
       category: category ?? this.category,
       image: identical(image, _unset) ? this.image : image as String?,
       isAvailable: isAvailable ?? this.isAvailable,

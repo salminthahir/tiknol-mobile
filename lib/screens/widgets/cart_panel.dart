@@ -8,6 +8,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../../core/theme.dart';
+import '../../core/pricing.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/shift_provider.dart';
@@ -39,9 +40,16 @@ class _ConfirmDialogContent extends StatefulWidget {
   final int finalTotal;
   final int discount;
   final NumberFormat formatter;
+  /// Harga per baris. Untuk GRAB berasal dari [resolveUnitPrice] dan bisa
+  /// berbeda dari `item.product.price` bila harga Grab sudah diatur.
+  final List<PricedLine>? lines;
+  /// Jumlah baris yang memakai fallback harga POS. Nol berarti harga Grab
+  /// semua item sudah diatur sehingga checkbox konfirmasi tidak muncul.
+  final int fallbackCount;
   // Shared notifiers so actions row (outside content subtree) can react
   final ValueNotifier<bool> cashValidNotifier;
   final ValueNotifier<int> uangDiterimaNotifier;
+  final ValueNotifier<bool> fallbackAckNotifier;
 
   const _ConfirmDialogContent({
     required this.cart,
@@ -53,6 +61,9 @@ class _ConfirmDialogContent extends StatefulWidget {
     required this.formatter,
     required this.cashValidNotifier,
     required this.uangDiterimaNotifier,
+    required this.fallbackAckNotifier,
+    this.lines,
+    this.fallbackCount = 0,
   });
 
   @override
@@ -117,19 +128,41 @@ class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
           ),
         ),
         const SizedBox(height: 16),
-        ...widget.cart.map((item) => Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text('${item.qty}x ${item.product.name}',
-                    style: const TextStyle(fontSize: 13, color: Colors.black87)),
-              ),
-              Text('Rp ${widget.formatter.format(item.subtotal)}',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black87)),
-            ],
-          ),
-        )),
+        ...widget.cart.asMap().entries.map((entry) {
+          final item = entry.value;
+          final line = (widget.lines != null && entry.key < widget.lines!.length)
+              ? widget.lines![entry.key]
+              : null;
+          final unitPrice = line?.unitPrice ?? item.product.price;
+          final isFallback = line?.isFallback ?? false;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('${item.qty}x ${item.product.name}',
+                          style: const TextStyle(fontSize: 13, color: Colors.black87)),
+                    ),
+                    Text('Rp ${widget.formatter.format(unitPrice * item.qty)}',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black87)),
+                  ],
+                ),
+                if (isFallback)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'Harga Grab belum diatur, dipakai harga POS Rp ${widget.formatter.format(unitPrice)}',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.warning),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }),
         const Divider(height: 20, color: Colors.grey),
         if (widget.discount > 0)
           Row(
@@ -226,23 +259,93 @@ class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.grab.withValues(alpha: 0.08),
+              color: AppColors.grabDeep.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.grab.withValues(alpha: 0.3)),
+              border: Border.all(color: AppColors.grabDeep.withValues(alpha: 0.35)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.delivery_dining, color: AppColors.grab, size: 18),
+                const Icon(Icons.delivery_dining, color: AppColors.grabDeep, size: 18),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
-                    'Order masuk via platform online (Grab, GoFood, dll). Pembayaran diterima dari aplikasi.',
-                    style: TextStyle(fontSize: 12, color: AppColors.grab, fontWeight: FontWeight.w600),
+                    'Order masuk via platform online. Pembayaran diterima dari aplikasi, bukan dari kasir.',
+                    style: TextStyle(fontSize: 12, color: AppColors.grabDeep, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
             ),
           ),
+          if (widget.fallbackCount > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, size: 18, color: AppColors.warning),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${widget.fallbackCount} item belum punya harga Grab, jadi dihitung '
+                          'memakai harga POS. Omzet Grab untuk item ini akan tercatat lebih kecil.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.warning,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  InkWell(
+                    onTap: () {
+                      final next = !widget.fallbackAckNotifier.value;
+                      widget.fallbackAckNotifier.value = next;
+                      setState(() {});
+                    },
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: Checkbox(
+                              value: widget.fallbackAckNotifier.value,
+                              onChanged: (v) {
+                                widget.fallbackAckNotifier.value = v ?? false;
+                                setState(() {});
+                              },
+                              activeColor: AppColors.warning,
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Saya mengerti dan ingin tetap mencatat order ini',
+                              style: TextStyle(fontSize: 12, color: Colors.black87),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -271,6 +374,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
   bool _submitting = false;
   bool _hasAutoPrinted = false;
   bool _showVoucherInput = false;
+  bool _isGrabCheckout = false;
   VoucherResult? _voucher;
   String? _voucherError;
 
@@ -325,12 +429,16 @@ class _CartPanelState extends ConsumerState<CartPanel> {
 
   int get _discount => _voucher?.discount ?? 0;
 
-  Future<void> _validateVoucher() async {
+  Future<void> _validateVoucher({PriceMode mode = PriceMode.pos}) async {
     final code = _voucherController.text.trim();
     if (code.isEmpty) return;
 
     final cart = ref.read(cartProvider);
-    final total = ref.read(cartTotalProvider);
+    // Voucher GRAB harus dinilai terhadap subtotal harga Grab, bukan harga POS,
+    // kalau tidak minimum purchase & diskon persen akan salah hitung.
+    final total = mode == PriceMode.grab
+        ? resolveSubtotal(cart, PriceMode.grab)
+        : ref.read(cartTotalProvider);
 
     setState(() {
       _voucherError = null;
@@ -342,6 +450,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
         code: code,
         cartTotal: total,
         items: cart.map((i) => {'id': i.product.id, 'qty': i.qty}).toList(),
+        pricingMode: mode == PriceMode.grab ? 'GRAB' : 'POS',
       );
 
       setState(() {
@@ -447,7 +556,13 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     }
   }
 
-  Future<void> _processGrabOrder() async {
+  /// Mencatat order GRAB.
+  ///
+  /// Harga tidak dikirim dari client. Server me-resolve harga Grab dari database
+  /// dan mengembalikan `items`/`subtotal`/`discountAmount`/`totalAmount` yang
+  /// otoritatif; nilai itulah yang dipakai untuk dialog sukses dan struk, supaya
+  /// angka di layar tidak bisa berbeda dari yang tersimpan.
+  Future<void> _processGrabOrder({required List<PricedLine> lines}) async {
     if (_submitting) return;
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) return;
@@ -469,27 +584,37 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     _submitting = true;
     setState(() => _isProcessing = true);
 
+    // Satu id per percobaan checkout, dipakai ulang bila kasir menekan ulang
+    // setelah timeout, supaya server tidak membuat order ganda.
+    final clientTxnId = 'grab_${DateTime.now().millisecondsSinceEpoch}';
+
     try {
       final orderService = ref.read(orderServiceProvider);
-      final subtotal = ref.read(cartTotalProvider);
-      final finalTotal = subtotal - _discount;
 
-      final order = await orderService.createCashOrder(
+      final order = await orderService.createGrabOrder(
         customerName: _customerNameController.text,
-        orderType: _orderType,
+        orderType: 'TAKE_AWAY',
         items: cart,
-        totalAmount: finalTotal,
-        subtotal: subtotal,
-        discountAmount: _discount,
         shiftId: shiftState.currentShift!.id,
-        uangDiterima: finalTotal, // GRAB: uang diterima = total (tidak ada kembalian)
         voucherId: _voucher?.voucherId,
-        paymentType: 'GRAB',
+        clientTransactionId: clientTxnId,
       );
 
       final auth = ref.read(authProvider);
-      // GRAB tidak mempengaruhi kas fisik — tidak perlu refresh expected cash
+      final customerName = _customerNameController.text;
 
+      // Nilai final dari server, bukan hitungan lokal.
+      final List<PricedLine> serverLines =
+          pricedLinesFromOrderItems(order['items']) ?? lines;
+      final serverSubtotal = (order['subtotal'] as num?)?.toInt() ??
+          serverLines.fold<int>(0, (s, l) => s + l.lineTotal);
+      final serverDiscount = (order['discountAmount'] as num?)?.toInt() ?? 0;
+      final serverTotal = (order['totalAmount'] as num?)?.toInt() ??
+          (serverSubtotal - serverDiscount);
+      final serverFallbackCount = (order['fallbackItemCount'] as num?)?.toInt() ??
+          serverLines.where((l) => l.isFallback).length;
+
+      // GRAB tidak mempengaruhi kas fisik — tidak perlu refresh expected cash
       await ref.read(stockProvider.notifier).deductForCart(
         cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
       );
@@ -511,13 +636,15 @@ class _CartPanelState extends ConsumerState<CartPanel> {
         _showSuccessDialog(
           order['id'] ?? '',
           items: cart,
-          total: finalTotal,
+          lines: serverLines,
+          total: serverTotal,
           paymentType: 'GRAB',
-          subtotal: subtotal,
-          discount: _discount,
+          subtotal: serverSubtotal,
+          discount: serverDiscount,
           cashierName: auth.userName ?? 'Staff',
           branchName: auth.branchName ?? '',
-          customerName: _customerNameController.text,
+          customerName: customerName,
+          fallbackItemCount: serverFallbackCount,
         );
       }
     } catch (e) {
@@ -780,87 +907,142 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     return 'Terjadi kesalahan. Coba lagi.';
   }
 
+  /// Membuka dialog konfirmasi untuk [paymentType].
+  ///
+  /// Untuk GRAB: harga tiap baris dihitung dari `grabPrice` (fallback ke harga
+  /// POS), `orderType` dipaksa TAKE_AWAY, chip tipe order dikunci, dan bila ada
+  /// item fallback tombol "Catat Order" menunggu checkbox dikonfirmasi.
   Future<void> _showConfirmDialog(String paymentType) async {
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) return;
 
-    final total = ref.read(cartTotalProvider);
-    final finalTotal = total - _discount;
-    final formatter = NumberFormat('#,###', 'id');
-
     final isCash = paymentType == 'CASH';
     final isGrab = paymentType == 'GRAB';
+    final formatter = NumberFormat('#,###', 'id');
 
-    final uangDiterimaResult = await showDialog<int?>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        final cashValidNotifier = ValueNotifier<bool>(false);
-        final uangDiterimaNotifier = ValueNotifier<int>(0);
+    // Nilai lama disimpan supaya bisa dipulihkan bila kasir membatalkan dialog.
+    final previousOrderType = _orderType;
 
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              Icon(
-                isGrab ? Icons.delivery_dining : Icons.receipt_long,
-                color: isGrab ? AppColors.grab : AppColors.primary,
+    final List<PricedLine>? grabLines = isGrab
+        ? cart
+            .map((item) {
+              final resolution = resolveUnitPrice(item.product, PriceMode.grab);
+              return PricedLine(
+                productId: item.product.id,
+                name: item.displayName,
+                qty: item.qty,
+                unitPrice: resolution.unitPrice,
+                source: resolution.source,
+              );
+            })
+            .toList()
+        : null;
+
+    final fallbackCount = grabLines?.where((l) => l.isFallback).length ?? 0;
+
+    // Harga Grab yang dihitung lokal hanya untuk tampilan; server yang memutuskan
+    // angka final saat order dicatat.
+    final total = isGrab
+        ? grabLines!.fold(0, (sum, l) => sum + l.lineTotal)
+        : ref.read(cartTotalProvider);
+
+    final discount = _discount;
+    final finalTotal = total - discount;
+
+    if (isGrab) {
+      setState(() {
+        _orderType = 'TAKE_AWAY';
+        _isGrabCheckout = true;
+      });
+    }
+
+    int? uangDiterimaResult;
+    try {
+      uangDiterimaResult = await showDialog<int?>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) {
+          final cashValidNotifier = ValueNotifier<bool>(false);
+          final uangDiterimaNotifier = ValueNotifier<int>(0);
+          final fallbackAckNotifier = ValueNotifier<bool>(fallbackCount == 0);
+
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Row(
+              children: [
+                Icon(
+                  isGrab ? Icons.delivery_dining : Icons.receipt_long,
+                  color: isGrab ? AppColors.grabDeep : AppColors.primary,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                    isGrab ? 'Catat Order GRAB' : 'Konfirmasi Pembayaran',
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.black)),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: _ConfirmDialogContent(
+                cart: cart,
+                orderType: _orderType,
+                paymentType: paymentType,
+                total: total,
+                finalTotal: finalTotal,
+                discount: discount,
+                formatter: formatter,
+                lines: grabLines,
+                fallbackCount: fallbackCount,
+                cashValidNotifier: cashValidNotifier,
+                uangDiterimaNotifier: uangDiterimaNotifier,
+                fallbackAckNotifier: fallbackAckNotifier,
               ),
-              const SizedBox(width: 10),
-              Text('Konfirmasi Pembayaran',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.black)),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, null),
+                child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: isCash ? cashValidNotifier : fallbackAckNotifier,
+                builder: (context, isValid, child) {
+                  return ElevatedButton(
+                    onPressed: isValid
+                        ? () => Navigator.pop(ctx, isCash ? uangDiterimaNotifier.value : 0)
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isValid
+                          ? (isGrab ? AppColors.grabDeep : AppColors.success)
+                          : Colors.grey[300],
+                      foregroundColor: isValid ? Colors.white : Colors.grey[600],
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: Text(
+                      isGrab ? 'Catat Order' : 'Konfirmasi Bayar',
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  );
+                },
+              ),
             ],
-          ),
-          content: SingleChildScrollView(
-            child: _ConfirmDialogContent(
-              cart: cart,
-              orderType: _orderType,
-              paymentType: paymentType,
-              total: total,
-              finalTotal: finalTotal,
-              discount: _discount,
-              formatter: formatter,
-              cashValidNotifier: cashValidNotifier,
-              uangDiterimaNotifier: uangDiterimaNotifier,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, null),
-              child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-            ),
-            ValueListenableBuilder<bool>(
-              valueListenable: isCash ? cashValidNotifier : ValueNotifier(true),
-              builder: (context, isValid, child) {
-                return ElevatedButton(
-                  onPressed: isValid
-                      ? () => Navigator.pop(ctx, isCash ? uangDiterimaNotifier.value : 0)
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isValid
-                        ? (isGrab ? AppColors.grab : AppColors.success)
-                        : Colors.grey[300],
-                    foregroundColor: isValid ? Colors.white : Colors.grey[600],
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: Text(
-                    isGrab ? 'Catat Order' : 'Konfirmasi Bayar',
-                    style: const TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                );
-              },
-            ),
-          ],
-        );
-      },
-    );
+          );
+        },
+      );
+    } finally {
+      // Chip tipe order dibuka kembali apa pun hasilnya, dan nilai lama
+      // dipulihkan bila kasir membatalkan supaya order berikutnya tidak ikut TAKE_AWAY.
+      if (isGrab && mounted) {
+        setState(() {
+          _isGrabCheckout = false;
+          if (uangDiterimaResult == null) _orderType = previousOrderType;
+        });
+      }
+    }
 
     if (uangDiterimaResult != null) {
-      if (paymentType == 'CASH') {
+      if (isCash) {
         await _processCashPayment(uangDiterima: uangDiterimaResult);
-      } else if (paymentType == 'GRAB') {
-        await _processGrabOrder();
+      } else if (isGrab) {
+        await _processGrabOrder(lines: grabLines!);
       } else {
         await _processOnlinePayment();
       }
@@ -877,9 +1059,20 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     required String cashierName,
     required String branchName,
     String? customerName,
+    List<PricedLine>? lines,
+    int fallbackItemCount = 0,
   }) {
     final formatter = NumberFormat('#,###', 'id');
     final printerService = PrinterService();
+    final isGrab = paymentType == 'GRAB';
+
+    // Harga per baris untuk struk. Untuk GRAB nilainya berasal dari respons
+    // server, sehingga struk dan database pasti sama.
+    final Map<String, int> unitPrices = {
+      for (final line in lines ?? const <PricedLine>[]) line.productId: line.unitPrice,
+    };
+
+    int unitPriceOf(CartItem item) => unitPrices[item.product.id] ?? item.product.price;
 
     showDialog(
       context: context,
@@ -896,6 +1089,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
               final bytes = await ReceiptGenerator.generateEscPosBytes(
                 orderId: orderId,
                 items: items,
+                unitPrices: unitPrices,
                 subtotal: subtotal,
                 discount: discount,
                 total: total,
@@ -903,6 +1097,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
                 cashierName: cashierName,
                 branchName: branchName,
                 customerName: customerName,
+                fallbackItemCount: fallbackItemCount,
                 template: template,
               );
               await printerService.sendBytes(bytes.toList());
@@ -934,33 +1129,41 @@ class _CartPanelState extends ConsumerState<CartPanel> {
                 children: [
                   const Icon(Icons.check_circle, color: AppColors.success, size: 64),
                   const SizedBox(height: 16),
-                  Text('Pembayaran Berhasil!',
+                  Text(isGrab ? 'Order Grab Tercatat' : 'Pembayaran Berhasil!',
                       style: GoogleFonts.spaceMono(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1, color: Colors.white)),
                   const SizedBox(height: 4),
                   Text('#$orderId',
                       style: GoogleFonts.spaceMono(fontSize: 12, color: Colors.white54)),
+                  if (isGrab && fallbackItemCount > 0) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '$fallbackItemCount item memakai harga POS karena harga Grab belum diatur',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.accent),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     decoration: BoxDecoration(
-                      color: (paymentType == 'GRAB' ? AppColors.grab : AppColors.success).withValues(alpha: 0.1),
+                      color: (isGrab ? AppColors.grabDeep : AppColors.success).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: (paymentType == 'GRAB' ? AppColors.grab : AppColors.success).withValues(alpha: 0.4),
+                        color: (isGrab ? AppColors.grabDeep : AppColors.success).withValues(alpha: 0.4),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (paymentType == 'GRAB') ...[ 
-                          const Icon(Icons.delivery_dining, size: 14, color: AppColors.grab),
+                        if (isGrab) ...[ 
+                          const Icon(Icons.delivery_dining, size: 14, color: AppColors.grabDeep),
                           const SizedBox(width: 4),
                         ],
                         Text(paymentType,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: paymentType == 'GRAB' ? AppColors.grab : AppColors.success,
+                              color: isGrab ? AppColors.grabDeep : AppColors.success,
                             )),
                       ],
                     ),
@@ -1041,7 +1244,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis),
                               ),
-                              Text('Rp ${formatter.format(item.subtotal)}',
+                              Text('Rp ${formatter.format(unitPriceOf(item) * item.qty)}',
                                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                             ],
                           ),
@@ -1319,6 +1522,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     final finalTotal = total - _discount;
     final formatter = NumberFormat('#,###', 'id');
     final hasStockIssue = ref.watch(cartHasStockIssueProvider);
+    final grabFallbackCount = resolveFallbackCount(cart, PriceMode.grab);
 
 
 
@@ -1859,6 +2063,29 @@ class _CartPanelState extends ConsumerState<CartPanel> {
                       ],
                     ),
                     const SizedBox(height: 8),
+                    if (grabFallbackCount > 0) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningOnDark.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.warningOnDark.withValues(alpha: 0.4)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.info_outline, size: 14, color: AppColors.warningOnDark),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '$grabFallbackCount item belum punya harga Grab dan akan ditagih memakai harga POS.',
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.warningOnDark),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -1866,7 +2093,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
                         onPressed:
                             (_isProcessing || hasStockIssue) ? null : () => _showConfirmDialog('GRAB'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.grab,
+                          backgroundColor: AppColors.grabDeep,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12)),
@@ -1888,27 +2115,30 @@ class _CartPanelState extends ConsumerState<CartPanel> {
 );
   }
 
-  Widget _orderTypeChip(String label, String value) {
-    final isActive = _orderType == value;
+  Widget _orderTypeChip(String label, String value) {    final isActive = _orderType == value;
+    final enabled = !_isGrabCheckout;
     return GestureDetector(
-      onTap: () => setState(() => _orderType = value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isActive ? AppColors.reserve : AppColors.posBg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isActive ? AppColors.reserve : AppColors.posDivider,
-            width: isActive ? 1.5 : 1.2,
+      onTap: enabled ? () => setState(() => _orderType = value) : null,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: isActive ? AppColors.reserve : AppColors.posBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isActive ? AppColors.reserve : AppColors.posDivider,
+              width: isActive ? 1.5 : 1.2,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.spaceMono(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.5,
-            color: isActive ? Colors.black : Colors.white54,
+          child: Text(
+            label,
+            style: GoogleFonts.spaceMono(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.5,
+              color: isActive ? Colors.black : Colors.white54,
+            ),
           ),
         ),
       ),

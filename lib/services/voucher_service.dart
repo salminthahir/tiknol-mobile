@@ -11,6 +11,7 @@ class VoucherService {
     required String code,
     required int cartTotal,
     required List<Map<String, dynamic>> items,
+    String pricingMode = 'POS',
   }) async {
     final api = ref.read(apiClientProvider);
 
@@ -20,6 +21,7 @@ class VoucherService {
         'code': code.toUpperCase(),
         'cartTotal': cartTotal,
         'items': items,
+        'pricingMode': pricingMode,
       },
     );
 

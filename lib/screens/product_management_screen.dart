@@ -38,6 +38,7 @@ class _ProductManagementScreenState
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
   final _branchPriceController = TextEditingController();
+  final _grabPriceController = TextEditingController();
   final _descriptionController = TextEditingController();
   String _category = 'COFFEE';
   String? _imageUrl;
@@ -63,6 +64,7 @@ class _ProductManagementScreenState
     _nameController.dispose();
     _priceController.dispose();
     _branchPriceController.dispose();
+    _grabPriceController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -121,6 +123,7 @@ class _ProductManagementScreenState
         _nameController.text = product.name;
         _priceController.text = product.price.toString();
         _branchPriceController.text = product.branchPrice?.toString() ?? '';
+        _grabPriceController.text = product.grabPrice?.toString() ?? '';
         _descriptionController.text = product.description ?? '';
         _category = product.category.toUpperCase();
         _imageUrl = product.image;
@@ -142,6 +145,7 @@ class _ProductManagementScreenState
         _nameController.clear();
         _priceController.clear();
         _branchPriceController.clear();
+        _grabPriceController.clear();
         _descriptionController.clear();
         _category = 'COFFEE';
         _imageUrl = null;
@@ -282,6 +286,60 @@ class _ProductManagementScreenState
           ? int.tryParse(branchPriceText)
           : null;
 
+      final grabPriceText =
+          _grabPriceController.text.replaceAll('.', '').trim();
+      final grabPrice =
+          grabPriceText.isNotEmpty ? int.tryParse(grabPriceText) : null;
+
+      if (grabPriceText.isNotEmpty && (grabPrice == null || grabPrice < 1)) {
+        setState(() => _isSaving = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Harga Grab harus angka minimal 1, atau dikosongkan'),
+              backgroundColor: AppColors.danger,
+            ),
+          );
+        }
+        return;
+      }
+
+      // Harga Grab di bawah harga POS biasanya salah input, tapi tidak selalu
+      // (mis. promo platform). Jadi hanya diberi peringatan, tidak diblokir.
+      final posPriceForCompare = branchPrice ?? price;
+      if (grabPrice != null && grabPrice < posPriceForCompare && mounted) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(
+              'Harga Grab Lebih Murah',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 14),
+            ),
+            content: Text(
+              'Harga Grab (Rp ${NumberFormat('#,###', 'id').format(grabPrice)}) '
+              'lebih rendah dari harga POS (Rp ${NumberFormat('#,###', 'id').format(posPriceForCompare)}). '
+              'Omzet Grab akan tercatat lebih kecil dari harga POS. Lanjutkan?',
+              style: GoogleFonts.inter(fontSize: 12),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Periksa Lagi'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Lanjutkan'),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true) {
+          setState(() => _isSaving = false);
+          return;
+        }
+      }
+
       String? imageUrl = _imageUrl;
       if (_imageFile != null) {
         try {
@@ -317,6 +375,7 @@ class _ProductManagementScreenState
           name: _nameController.text.trim(),
           price: price,
           branchPrice: branchPrice,
+          grabPrice: grabPrice,
           category: _category,
           description: _descriptionController.text.trim().isEmpty
               ? null
@@ -340,6 +399,7 @@ class _ProductManagementScreenState
           customizationOptions: customOptions,
           isAvailable: _isAvailable,
           branchPrice: branchPrice,
+          grabPrice: grabPrice,
         );
       }
 
@@ -719,6 +779,21 @@ class _ProductManagementScreenState
                       color: AppColors.textSecondary,
                     ),
                   ),
+                  const SizedBox(height: 2),
+                  // Indikator harga Grab: memudahkan audit produk mana yang
+                  // masih memakai fallback harga POS saat checkout Grab.
+                  Text(
+                    product.grabPrice != null
+                        ? 'Grab Rp ${formatter.format(product.grabPrice)}'
+                        : 'Grab belum diatur',
+                    style: GoogleFonts.inter(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                      color: product.grabPrice != null
+                          ? AppColors.grabDeep
+                          : AppColors.warning,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1061,6 +1136,19 @@ class _ProductManagementScreenState
           const SizedBox(height: 4),
           Text(
             'Kosongkan jika harga sama dengan harga dasar',
+            style: GoogleFonts.inter(fontSize: 9, color: Colors.grey.shade400),
+          ),
+          const SizedBox(height: 10),
+          _formField(
+            'Harga Grab / Online (opsional)',
+            _grabPriceController,
+            'Contoh: 30000',
+            isPrice: true,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Harga yang dibayar pelanggan di aplikasi Grab / online. '
+            'Kosong = pakai harga POS, dan checkout Grab akan meminta konfirmasi kasir.',
             style: GoogleFonts.inter(fontSize: 9, color: Colors.grey.shade400),
           ),
           const SizedBox(height: 10),

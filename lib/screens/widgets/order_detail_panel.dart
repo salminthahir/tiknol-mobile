@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
+import '../../core/pricing.dart';
 import '../../core/theme.dart';
 import '../../models/cart_item.dart';
 import '../../models/payment_status.dart';
@@ -381,6 +382,12 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
             final temp = item['temp']?.toString();
             final size = item['size']?.toString();
             final notes = item['notes']?.toString();
+            // Order GRAB bisa memakai harga POS untuk item yang harga Grab-nya
+            // belum diatur. Tanpa penanda ini, omzet Grab terlihat lebih kecil
+            // dari seharusnya tanpa penjelasan.
+            final isPosFallback =
+                priceSourceFromString(item['priceSource']?.toString()) ==
+                    PriceSource.posFallback;
 
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
@@ -433,6 +440,17 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
                               fontSize: 10,
                               color: AppColors.textSecondary,
                               fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                        if (isPosFallback) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            'Harga Grab belum diatur · ditagih harga POS',
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              color: AppColors.warning,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -591,10 +609,26 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
 
             final branch = widget.order['branch'] as Map<String, dynamic>?;
             final branchName = branch?['name']?.toString() ?? '';
+            // Harga tersimpan sudah harga final (harga Grab atau fallback POS).
+            // Peta ini memastikan reprint tidak kembali memakai harga dasar produk
+            // bila suatu saat `price` dan `unitPrice` berbeda.
+            final unitPrices = <String, int>{
+              for (final raw in rawItems)
+                if (raw['id'] != null || raw['productId'] != null)
+                  (raw['productId'] ?? raw['id']).toString():
+                      _parseNum(raw['unitPrice'] ?? raw['price']).toInt(),
+            };
+            final fallbackItemCount = rawItems
+                .where((raw) =>
+                    priceSourceFromString(raw['priceSource']?.toString()) ==
+                    PriceSource.posFallback)
+                .length;
 
             final bytes = await ReceiptGenerator.generateEscPosBytes(
               orderId: widget.order['id']?.toString() ?? '',
               items: items,
+              unitPrices: unitPrices,
+              fallbackItemCount: fallbackItemCount,
               subtotal: _parseNum(widget.order['subtotal']).toInt(),
               discount: _parseNum(widget.order['discountAmount']).toInt(),
               total: _parseNum(widget.order['totalAmount']).toInt(),

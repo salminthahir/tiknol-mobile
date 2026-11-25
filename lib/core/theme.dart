@@ -16,6 +16,14 @@ class AppColors {
   static const danger = Color(0xFFFD5A46);
   static const success = Color(0xFF00995E);
   static const grab = Color(0xFF2DB34A);
+  // Varian gelap untuk latar dengan teks putih. grab murni hanya 2,7:1 terhadap
+  // putih dan gagal WCAG AA; warna ini 5,4:1.
+  static const grabDeep = Color(0xFF1E7A38);
+  // Untuk teks peringatan di latar terang. 6,4:1 terhadap putih.
+  static const warning = Color(0xFF8A5200);
+  // Varian yang sama untuk latar gelap (panel cart). warning di atas posCartBg
+  // hanya 2,4:1; warna ini 8,8:1.
+  static const warningOnDark = Color(0xFFFFB84D);
   static const textPrimary = Color(0xFF1A1A2E);
   static const textSecondary = Color(0xFF6B7280);
   static const border = Color(0xFFE5E7EB);

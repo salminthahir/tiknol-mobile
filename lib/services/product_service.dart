@@ -40,6 +40,7 @@ class ProductService {
     CustomizationOptions? customizationOptions,
     bool isAvailable = true,
     int? branchPrice,
+    int? grabPrice,
   }) async {
     final response = await _api.client.post(
       '/api/admin/products',
@@ -60,6 +61,7 @@ class ProductService {
               'branchId': _branchId,
               'isAvailable': isAvailable,
               'branchPrice': branchPrice,
+              'grabPrice': grabPrice,
             },
           ],
       },
@@ -82,13 +84,15 @@ class ProductService {
       'customizationOptions': product.customizationOptions?.toJson(),
     };
 
-    // Send branchId so backend updates ProductBranch.isAvailable and branchPrice
+    // Send branchId so backend updates ProductBranch.isAvailable and both prices.
+    // Harga dikirim eksplisit termasuk null: server memperlakukan null sebagai
+    // "hapus nilai", sedangkan field yang absen dipertahankan. Tanpa ini,
+    // mengosongkan harga di form tidak pernah sampai ke server.
     if (_branchId.isNotEmpty) {
       body['branchId'] = _branchId;
       body['isAvailable'] = product.isAvailable;
-      if (product.branchPrice != null) {
-        body['branchPrice'] = product.branchPrice;
-      }
+      body['branchPrice'] = product.branchPrice;
+      body['grabPrice'] = product.grabPrice;
     }
 
     final response = await _api.client.put('/api/admin/products', data: body);

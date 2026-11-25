@@ -57,6 +57,49 @@ class OrderService {
     throw Exception(response.data['error'] ?? 'Gagal membuat order');
   }
 
+  /// Mencatat order yang dibayar di aplikasi platform online (Grab).
+  ///
+  /// Berbeda dari [createCashOrder]: hanya id + qty yang dikirim, tanpa harga.
+  /// Server me-resolve sendiri harga Grab dari database lalu mengembalikan
+  /// `items`, `subtotal`, `discountAmount`, dan `totalAmount` yang otoritatif.
+  /// Pemanggil wajib memakai nilai balikan server untuk dialog dan struk.
+  Future<Map<String, dynamic>> createGrabOrder({
+    required String customerName,
+    required String orderType,
+    required List<CartItem> items,
+    required String shiftId,
+    String? voucherId,
+    required String clientTransactionId,
+  }) async {
+    final api = ref.read(apiClientProvider);
+
+    final response = await api.client.post(
+      '/api/cash-order',
+      data: {
+        'customerName': customerName.isEmpty ? 'Customer POS' : customerName,
+        'whatsapp': 'N/A',
+        'orderType': orderType,
+        'pricingMode': 'GRAB',
+        'items': items.map((item) => {
+          'id': item.product.id,
+          'name': item.displayName,
+          'qty': item.qty,
+        }).toList(),
+        'voucherId': voucherId,
+        'shiftId': shiftId,
+        'clientTransactionId': clientTransactionId,
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'paymentType': 'GRAB',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      return response.data as Map<String, dynamic>;
+    }
+
+    throw Exception(response.data['error'] ?? 'Gagal membuat order');
+  }
+
   Future<Map<String, String>> createOnlinePayment({
     required String customerName,
     required String orderType,
