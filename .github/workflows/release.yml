@@ -9,105 +9,184 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
-      
+      uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+
+    - name: Setup Java 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
     - name: Setup Flutter SDK
       uses: subosito/flutter-action@v2
       with:
         flutter-version: '3.41.1'
         channel: 'stable'
         cache: true
-        
+
     - name: Restore pub cache
-      uses: actions/cache@v3
+      uses: actions/cache@v4
       with:
         path: ~/.pub-cache
         key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
         restore-keys: |
           ${{ runner.os }}-pub-
-          
+
     - name: Install dependencies
       run: flutter pub get
-      
+
     - name: Analyze code (optional)
       run: flutter analyze || true
-      
+
     - name: Setup Android SDK Platform 34
       run: |
         yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34"
-        
+
+    - name: Extract version from pubspec.yaml
+      id: version
+      run: |
+        VERSION_LINE=$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}')
+        VERSION_NAME="${VERSION_LINE%%+*}"
+        BUILD_NUMBER="${VERSION_LINE##*+}"
+
+        if [ "$BUILD_NUMBER" = "$VERSION_LINE" ] || [ -z "$BUILD_NUMBER" ]; then
+          BUILD_NUMBER="0"
+        fi
+
+        echo "version_line=$VERSION_LINE" >> $GITHUB_OUTPUT
+        echo "name=$VERSION_NAME" >> $GITHUB_OUTPUT
+        echo "build_number=$BUILD_NUMBER" >> $GITHUB_OUTPUT
+
+    - name: Get commit info
+      id: commit
+      run: |
+        COMMIT_HASH=$(git rev-parse HEAD)
+        SHORT_SHA=$(git rev-parse --short=8 HEAD)
+        COMMIT_SUBJECT=$(git log -1 --pretty=%s)
+        COMMIT_DATE=$(TZ=Asia/Jakarta date +"%Y-%m-%d %H:%M WIB")
+        BRANCH_NAME="$GITHUB_REF_NAME"
+
+        COMMIT_TYPE=$(echo "$COMMIT_SUBJECT" | sed -E 's/^([a-zA-Z]+)(\(.*\))?!?:.*/\1/' | tr '[:upper:]' '[:lower:]')
+        if echo "$COMMIT_SUBJECT" | grep -qE '^([a-zA-Z]+)(\(.*\))?!?:'; then
+          :
+        else
+          COMMIT_TYPE="other"
+        fi
+
+        # feat/fix/perf/refactor/revert = stable release, lainnya = prerelease
+        if echo "$COMMIT_TYPE" | grep -qE '^(feat|fix|perf|refactor|revert)$'; then
+          IS_STABLE="true"
+          RELEASE_STATUS="Stable"
+        else
+          IS_STABLE="false"
+          RELEASE_STATUS="Pre-release"
+        fi
+
+        echo "commit_hash=$COMMIT_HASH" >> $GITHUB_OUTPUT
+        echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
+        echo "commit_subject=$COMMIT_SUBJECT" >> $GITHUB_OUTPUT
+        echo "commit_type=$COMMIT_TYPE" >> $GITHUB_OUTPUT
+        echo "commit_date=$COMMIT_DATE" >> $GITHUB_OUTPUT
+        echo "branch_name=$BRANCH_NAME" >> $GITHUB_OUTPUT
+        echo "is_stable=$IS_STABLE" >> $GITHUB_OUTPUT
+        echo "release_status=$RELEASE_STATUS" >> $GITHUB_OUTPUT
+
     - name: Build APK
       run: |
         flutter build apk --release \
           --dart-define=ENV=production \
           --dart-define=API_BASE_URL=https://api.nol.coffee
-      
-    - name: Extract version from pubspec.yaml
-      id: version
-      run: |
-        VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr -d '+')
-        BUILD_NUMBER=$(grep '^version:' pubspec.yaml | awk -F+ '{print $2}')
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "build_number=$BUILD_NUMBER" >> $GITHUB_OUTPUT
-        
-    - name: Get commit info
-      id: commit
-      run: |
-        COMMIT_HASH=${{ github.sha }}
-        COMMIT_MESSAGE=$(echo "${{ github.event.head_commit.message }}" | head -1 | sed 's/"/\\"/g')
-        COMMIT_DATE=$(date +"%Y-%m-%d %H:%M WIB")
-        BRANCH_NAME=${{ github.ref_name }}
-        
-        echo "commit_hash=$COMMIT_HASH" >> $GITHUB_OUTPUT
-        echo "commit_message=$COMMIT_MESSAGE" >> $GITHUB_OUTPUT
-        echo "commit_date=$COMMIT_DATE" >> $GITHUB_OUTPUT
-        echo "branch_name=$BRANCH_NAME" >> $GITHUB_OUTPUT
-        
+
     - name: Generate changelog
       id: changelog
       run: |
-        CHANGELOG=$(git log --format="%s" -n 10 | \
-          sed 's/^feat:/### 🚀 Features:/g; s/^fix:/### 🐛 Bug Fixes:/g; s/^docs:/### 📝 Documentation:/g; s/^chore:/### 🔧 Maintenance:/g; s/^BREAKING:/### 💥 Breaking Changes:/g' | \
-          awk 'BEGIN { RS="\n"; ORS="" } 
-          /^### / { print "\n"; print $0; next } 
-          !/^$/ { print "\n• " $0 }')
-        
-        if [ -z "$CHANGELOG" ]; then
-          CHANGELOG="No release notes available."
+        PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+
+        if [ -n "$PREV_TAG" ]; then
+          COMMITS=$(git log "$PREV_TAG..HEAD" --pretty=format:'%s')
+        else
+          COMMITS=$(git log -n 15 --pretty=format:'%s')
         fi
-        
+
+        CHANGELOG=$(printf '%s\n' "$COMMITS" | awk '
+          {
+            line=$0
+            if (line ~ /^feat(\(.*\))?!?:/)        tag="🚀 Features"
+            else if (line ~ /^fix(\(.*\))?!?:/)     tag="🐛 Bug Fixes"
+            else if (line ~ /^perf(\(.*\))?!?:/)    tag="⚡ Performance"
+            else if (line ~ /^refactor(\(.*\))?!?:/) tag="♻️ Refactor"
+            else if (line ~ /^docs(\(.*\))?!?:/)    tag="📝 Documentation"
+            else if (line ~ /^chore(\(.*\))?!?:/ || line ~ /^ci(\(.*\))?!?:/) tag="🔧 Maintenance"
+            else if (line ~ /^test(\(.*\))?!?:/)    tag="✅ Tests"
+            else                                     tag="📌 Other Changes"
+            bullets[tag] = bullets[tag] "• " line "\n"
+          }
+          END {
+            split("🚀 Features|🐛 Bug Fixes|⚡ Performance|♻️ Refactor|📝 Documentation|🔧 Maintenance|✅ Tests|📌 Other Changes", order, "|")
+            for (i = 1; i <= 8; i++) {
+              tag = order[i]
+              if (tag in bullets) {
+                print ""
+                print "### " tag
+                printf "%s", bullets[tag]
+              }
+            }
+          }')
+
+        if [ -z "$CHANGELOG" ]; then
+          CHANGELOG="Tidak ada catatan rilis."
+        fi
+
         echo "changelog<<EOF" >> $GITHUB_OUTPUT
         echo "$CHANGELOG" >> $GITHUB_OUTPUT
         echo "EOF" >> $GITHUB_OUTPUT
-        
+
     - name: Create Release
       id: create_release
-      uses: softprops/action-gh-release@v1
       if: github.event_name != 'pull_request'
+      uses: softprops/action-gh-release@v2
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
-        tag_name: build-${{ steps.commit.outputs.commit_hash }}
-        name: Nol Coffee POS App — build-${{ steps.commit.outputs.commit_hash }}
-        prerelease: true
+        tag_name: v${{ steps.version.outputs.name }}+${{ steps.version.outputs.build_number }}-${{ steps.commit.outputs.short_sha }}
+        name: Nol Coffee POS App v${{ steps.version.outputs.name }}+${{ steps.version.outputs.build_number }} — ${{ steps.commit.outputs.commit_subject }}
+        prerelease: ${{ steps.commit.outputs.is_stable == 'false' }}
+        make_latest: ${{ steps.commit.outputs.is_stable }}
         files: build/app/outputs/flutter-apk/app-release.apk
         body: |
           ## 📱 Nol Coffee Reserve POS App (Automated Build)
-          
-          **Version:** v${{ steps.version.outputs.version }}+${{ steps.version.outputs.build_number }}  
-          **Build Date:** ${{ steps.commit.outputs.commit_date }}  
-          **Commit:** ${{ steps.commit.outputs.commit_hash }}  
+
+          **Version:** v${{ steps.version.outputs.name }}+${{ steps.version.outputs.build_number }}
+          **Build Code:** ${{ steps.version.outputs.build_number }}
+          **Release Status:** ${{ steps.commit.outputs.release_status }}
+          **Commit Type:** `${{ steps.commit.outputs.commit_type }}`
+          **Commit:** `${{ steps.commit.outputs.commit_hash }}` — ${{ steps.commit.outputs.commit_subject }}
+          **Build Date:** ${{ steps.commit.outputs.commit_date }}
           **Branch:** ${{ steps.commit.outputs.branch_name }}
-          
-          ${{ steps.changelog.outputs.changelog }}
-          
+
           ---
+
+          ### ✨ Fitur Tersedia / Changelog
+
+          ${{ steps.changelog.outputs.changelog }}
+
+          ---
+
           ### 📦 How to Install
           1. Download the APK file below
           2. Enable "Install from Unknown Sources" in Android settings
