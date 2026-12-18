@@ -349,10 +349,14 @@ class _ProductManagementScreenState
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Periksa Lagi'),
+                child: const Text('Periksa Lagi', style: TextStyle(color: AppColors.brandInk, fontWeight: FontWeight.w700)),
               ),
               ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.reserve,
+                  foregroundColor: Colors.black,
+                ),
                 child: const Text('Lanjutkan'),
               ),
             ],
@@ -527,7 +531,7 @@ class _ProductManagementScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
+            child: const Text('Batal', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w700)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -574,7 +578,7 @@ class _ProductManagementScreenState
       backgroundColor: const Color(0xFFF8F9FA),
       body: SafeArea(
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: CircularProgressIndicator(color: AppColors.brandInk))
             : _error != null
             ? _buildError()
             : Row(
@@ -590,12 +594,12 @@ class _ProductManagementScreenState
       floatingActionButton: (_selectedProduct == null && !_isNewProduct)
           ? FloatingActionButton.extended(
               onPressed: () => _doSelect(null),
-              backgroundColor: AppColors.primary,
-              icon: const Icon(LucideIcons.plus, color: Colors.white),
+              backgroundColor: AppColors.reserve,
+              icon: const Icon(LucideIcons.plus, color: Colors.black),
               label: const Text(
                 'Produk Baru',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Colors.black,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -645,13 +649,13 @@ class _ProductManagementScreenState
                   child: Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
+                      color: AppColors.reserve.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Icon(
                       LucideIcons.refreshCw,
                       size: 14,
-                      color: AppColors.primary,
+                      color: AppColors.brandInk,
                     ),
                   ),
                 ),
@@ -703,6 +707,10 @@ class _ProductManagementScreenState
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
                 ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: AppColors.brandInk, width: 2),
+                ),
               ),
               style: GoogleFonts.inter(fontSize: 12),
             ),
@@ -729,7 +737,7 @@ class _ProductManagementScreenState
                       ),
                       decoration: BoxDecoration(
                         color: active
-                            ? AppColors.primary
+                            ? AppColors.reserve
                             : const Color(0xFFF3F4F6),
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -739,7 +747,7 @@ class _ProductManagementScreenState
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                           color: active
-                              ? Colors.white
+                              ? Colors.black
                               : AppColors.textSecondary,
                         ),
                       ),
@@ -783,11 +791,11 @@ class _ProductManagementScreenState
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: selected
-              ? AppColors.primary.withValues(alpha: 0.06)
+              ? AppColors.reserve.withValues(alpha: 0.14)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           border: selected
-              ? Border.all(color: AppColors.primary.withValues(alpha: 0.2))
+              ? Border.all(color: AppColors.reserve.withValues(alpha: 0.55))
               : null,
         ),
         child: Row(
@@ -1289,7 +1297,7 @@ class _ProductManagementScreenState
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: active ? AppColors.primary : const Color(0xFFF3F4F6),
+                    color: active ? AppColors.reserve : const Color(0xFFF3F4F6),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1297,7 +1305,7 @@ class _ProductManagementScreenState
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: active ? Colors.white : AppColors.textSecondary,
+                      color: active ? Colors.black : AppColors.textSecondary,
                     ),
                   ),
                 ),
@@ -1342,6 +1350,10 @@ class _ProductManagementScreenState
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
                 borderSide: BorderSide(color: Colors.grey.shade200),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: const BorderSide(color: AppColors.brandInk, width: 2),
               ),
             ),
             style: GoogleFonts.inter(fontSize: 12),
@@ -1392,7 +1404,7 @@ class _ProductManagementScreenState
                   setState(() => _hasCustomization = v);
                   _markDirty();
                 },
-                activeTrackColor: AppColors.primary,
+                activeTrackColor: AppColors.success,
               ),
             ],
           ),
@@ -1452,7 +1464,7 @@ class _ProductManagementScreenState
                   null,
                   _isSizeM,
                   AppColors.accent.withValues(alpha: 0.2),
-                  AppColors.primary,
+                  AppColors.brandInk,
                   () {
                     setState(() => _isSizeM = !_isSizeM);
                     _markDirty();
@@ -1463,7 +1475,7 @@ class _ProductManagementScreenState
                   null,
                   _isSizeL,
                   AppColors.accent.withValues(alpha: 0.2),
-                  AppColors.primary,
+                  AppColors.brandInk,
                   () {
                     setState(() => _isSizeL = !_isSizeL);
                     _markDirty();
@@ -1564,6 +1576,10 @@ class _ProductManagementScreenState
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: Colors.grey.shade200),
             ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: AppColors.brandInk, width: 2),
+            ),
           ),
           style: GoogleFonts.inter(fontSize: 12),
         ),
@@ -1590,6 +1606,10 @@ class _ProductManagementScreenState
             onPressed: _loadProducts,
             icon: const Icon(LucideIcons.refreshCw, size: 14),
             label: const Text('Coba Lagi'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.reserve,
+              foregroundColor: Colors.black,
+            ),
           ),
         ],
       ),

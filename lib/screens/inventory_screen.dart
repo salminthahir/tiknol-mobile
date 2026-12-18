@@ -130,7 +130,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(LucideIcons.refreshCw, size: 20, color: AppColors.primary),
+            icon: const Icon(LucideIcons.refreshCw, size: 20, color: AppColors.brandInk),
             onPressed: _loadProducts,
             tooltip: 'Refresh',
           ),
@@ -157,7 +157,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: active ? AppColors.primary : const Color(0xFFF3F4F6),
+                          color: active ? AppColors.reserve : const Color(0xFFF3F4F6),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
@@ -165,7 +165,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: active ? Colors.white : AppColors.textSecondary,
+                            color: active ? Colors.black : AppColors.textSecondary,
                           ),
                         ),
                       ),
@@ -181,7 +181,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           // Content
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                ? const Center(child: CircularProgressIndicator(color: AppColors.brandInk))
                 : _errorMessage != null
                     ? Center(
                         child: Column(
@@ -193,8 +193,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             const SizedBox(height: 16),
                             ElevatedButton(
                               onPressed: _loadProducts,
-                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                              child: const Text('Coba Lagi', style: TextStyle(color: Colors.white)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.reserve,
+                                foregroundColor: Colors.black,
+                              ),
+                              child: const Text('Coba Lagi'),
                             )
                           ],
                         ),
@@ -400,7 +403,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brandInk),
                   )
                 else
                   Text(
@@ -504,7 +507,7 @@ class _StockEditDialogState extends State<_StockEditDialog> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: AppColors.primary, width: 2),
+            borderSide: const BorderSide(color: AppColors.brandInk, width: 2),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
@@ -528,8 +531,8 @@ class _StockEditDialogState extends State<_StockEditDialog> {
         ElevatedButton(
           onPressed: _submit,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
+            backgroundColor: AppColors.reserve,
+            foregroundColor: Colors.black,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             elevation: 0,
           ),

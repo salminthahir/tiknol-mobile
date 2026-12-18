@@ -60,7 +60,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Bluetooth mati. Menyalakan...'),
-            backgroundColor: AppColors.primary,
+            backgroundColor: AppColors.warning,
             duration: Duration(seconds: 2),
           ),
         );
@@ -546,12 +546,12 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                 child: ElevatedButton.icon(
                   onPressed: _isScanning ? null : _startScan,
                   icon: _isScanning
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
                       : const Icon(Icons.search, size: 16),
                   label: Text(_isScanning ? 'Mencari...' : 'Scan Perangkat'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.reserve,
+                    foregroundColor: Colors.black,
                   ),
                 ),
               ),
@@ -578,6 +578,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
               ),
               Switch(
                 value: _showAllDevices,
+                activeTrackColor: AppColors.success,
                 onChanged: (v) {
                   setState(() => _showAllDevices = v);
                   // Refresh bonded devices immediately
@@ -598,7 +599,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                   'Perangkat Ditemukan (${_devices.length})',
                   style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
-                leading: const Icon(Icons.devices, size: 20, color: AppColors.primary),
+                leading: const Icon(Icons.devices, size: 20, color: AppColors.brandInk),
                 children: [
                   Container(
                     decoration: BoxDecoration(
@@ -645,12 +646,12 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                             ],
                           ),
                           trailing: _isConnecting
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brandInk))
                               : ElevatedButton(
                                   onPressed: () => _connect(d),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: Colors.white,
+                                    backgroundColor: AppColors.reserve,
+                                    foregroundColor: Colors.black,
                                     padding: const EdgeInsets.symmetric(horizontal: 12),
                                     textStyle: const TextStyle(fontSize: 12),
                                   ),
@@ -783,6 +784,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
               filled: true,
               fillColor: Colors.grey.shade50,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.brandInk, width: 2)),
             ),
           ),
           const SizedBox(height: 8),
@@ -858,7 +860,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: AppColors.primary),
+              Icon(icon, size: 18, color: AppColors.brandInk),
               const SizedBox(width: 8),
               Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 15)),
             ],
@@ -880,6 +882,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
         fillColor: Colors.grey.shade50,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.brandInk, width: 2)),
       ),
       style: const TextStyle(fontSize: 13),
     );
@@ -894,6 +897,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
           Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           Switch(
             value: value,
+            activeTrackColor: AppColors.success,
             onChanged: onChanged,
           ),
         ],
@@ -915,15 +919,16 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
           label: Text(label(v)),
           selected: isSelected,
           onSelected: (_) => onSelected(v),
-          selectedColor: AppColors.primary.withValues(alpha: 0.15),
+          selectedColor: AppColors.reserve.withValues(alpha: 0.22),
+          checkmarkColor: AppColors.brandInk,
           labelStyle: TextStyle(
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color: isSelected ? AppColors.primary : Colors.grey.shade700,
+            color: isSelected ? AppColors.brandInk : Colors.grey.shade700,
             fontSize: 12,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border),
+            side: BorderSide(color: isSelected ? AppColors.brandInk : AppColors.border),
           ),
         );
       }).toList(),
