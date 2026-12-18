@@ -10,7 +10,7 @@
     <application
         android:label="Nol.POS"
         android:name="${applicationName}"
-        android:resizeableActivity="false"
+        android:resizeableActivity="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher">
@@ -19,8 +19,6 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
-            android:screenOrientation="sensorLandscape"
-            android:resizeableActivity="false"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
@@ -43,7 +41,7 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- Samsung DeX: disable resize / force fixed orientation -->
+        <!-- Samsung DeX keepalive -->
         <meta-data
             android:name="com.samsung.android.keepalive.density"
             android:value="true" />

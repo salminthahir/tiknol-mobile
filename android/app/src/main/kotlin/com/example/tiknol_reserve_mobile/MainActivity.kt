@@ -12,20 +12,25 @@ import io.flutter.embedding.android.FlutterActivity
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lockLandscape()
+        applyOrientationPolicy()
         hideNavBar()
     }
 
     override fun onResume() {
         super.onResume()
-        lockLandscape()
+        applyOrientationPolicy()
         hideNavBar()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        lockLandscape()
+        applyOrientationPolicy()
         hideNavBar()
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode)
+        applyOrientationPolicy()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -33,8 +38,15 @@ class MainActivity : FlutterActivity() {
         if (hasFocus) hideNavBar()
     }
 
-    private fun lockLandscape() {
-        val target = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    /// Fullscreen tetap landscape seperti sebelumnya. Di multi-window (split
+    /// screen, freeform, DeX) ukuran jendela diatur OS, jadi orientasi
+    /// dilepas supaya aplikasi tidak melawan resize.
+    private fun applyOrientationPolicy() {
+        val target = if (isInMultiWindowMode) {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
         if (requestedOrientation != target) {
             requestedOrientation = target
         }
