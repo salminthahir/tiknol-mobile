@@ -4,7 +4,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import '../core/theme.dart';
+import '../core/date_picker_theme.dart';
+import '../core/status_feedback.dart';
+import '../models/payment_status.dart';
 import '../providers/history_provider.dart';
+import 'widgets/filter_chip.dart';
 import 'widgets/order_detail_panel.dart';
 import 'widgets/skeleton_screens.dart';
 
@@ -34,6 +38,69 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         _scrollController.position.maxScrollExtent - 200) {
       ref.read(historyProvider.notifier).loadMore();
     }
+  }
+
+  /// Refresh daftar lalu cek pending hari ini lewat satu tombol. Ringkasannya
+  /// ditampilkan sekali, bukan satu SnackBar per order.
+  Future<void> _refreshWithPendingCheck() async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Memeriksa pembayaran pending...'),
+          duration: Duration(seconds: 1),
+        ),
+      );
+
+    final PendingCheckSummary? summary;
+    try {
+      summary = await ref
+          .read(historyProvider.notifier)
+          .refreshWithPendingCheck();
+    } catch (e) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Gagal memeriksa pending: $e'),
+            backgroundColor: AppColors.dangerDeep,
+          ),
+        );
+      return;
+    }
+
+    if (summary == null || !mounted) return;
+
+    final PaymentStatus category;
+    if (summary.paid > 0) {
+      category = PaymentStatus.paid;
+    } else if (summary.failed > 0) {
+      category = PaymentStatus.failed;
+    } else {
+      category = PaymentStatus.pending;
+    }
+    final colors = paymentSnackBarColors(category);
+
+    final String text;
+    if (summary.checked == 0) {
+      text = 'Tidak ada pembayaran pending hari ini.';
+    } else {
+      final parts = <String>['${summary.checked} pending diperiksa'];
+      if (summary.changed > 0) parts.add('${summary.changed} berubah');
+      if (summary.errors > 0) parts.add('${summary.errors} gagal dicek');
+      text = '${parts.join(', ')}.';
+    }
+
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text, style: TextStyle(color: colors.foreground)),
+          backgroundColor: colors.background,
+        ),
+      );
   }
 
   @override
@@ -72,7 +139,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   // ═══════════════════════════════════════════════
   Widget _buildHeader(HistoryState history) {
     final hasSearch = history.searchQuery.isNotEmpty;
-    
+
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
       decoration: BoxDecoration(
@@ -99,7 +166,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 const SizedBox(height: 2),
                 Text(
                   history.from != null && history.to != null
-                      ? '${DateFormat('dd MMM').format(history.from!)} - ${DateFormat('dd MMM yyyy').format(history.to!)} · ${history.total} orders'
+                      ? '${DateFormat('dd MMM', 'id').format(history.from!)} - ${DateFormat('dd MMM yyyy', 'id').format(history.to!)} · ${history.total} orders'
                       : '${history.total} orders',
                   style: GoogleFonts.inter(
                     fontSize: 12,
@@ -121,7 +188,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           _iconButton(
             LucideIcons.refreshCw,
             AppColors.textSecondary,
-            () => ref.read(historyProvider.notifier).fetch(),
+            () => _refreshWithPendingCheck(),
           ),
         ],
       ),
@@ -148,106 +215,104 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   // ═══════════════════════════════════════════════
   Widget _buildFilters(HistoryState history) {
     final now = DateTime.now();
-    final dateChips = [
-      _DateChip(label: 'All', from: null, to: null),
-      _DateChip(
-        label: 'Today',
-        from: DateTime(now.year, now.month, now.day),
-        to: DateTime(now.year, now.month, now.day),
+    final today = DateTime(now.year, now.month, now.day);
+    // Urutan dan rentangnya disamakan dengan pil tanggal Revenue Cabang supaya
+    // kasir tidak perlu menghafal dua susunan berbeda. "7 Hari" dihitung
+    // inklusif (hari ini + 6 hari ke belakang), bukan 8 hari seperti versi lama.
+    final datePresets = [
+      const _DatePreset(label: 'Semua'),
+      _DatePreset(label: 'Hari Ini', from: today, to: today),
+      _DatePreset(
+        label: 'Kemarin',
+        from: today.subtract(const Duration(days: 1)),
+        to: today.subtract(const Duration(days: 1)),
       ),
-      _DateChip(
-        label: 'Yesterday',
-        from: DateTime(now.year, now.month, now.day - 1),
-        to: DateTime(now.year, now.month, now.day - 1),
+      _DatePreset(
+        label: '7 Hari',
+        from: today.subtract(const Duration(days: 6)),
+        to: today,
       ),
-      _DateChip(
-        label: '7 Days',
-        from: now.subtract(const Duration(days: 7)),
-        to: now,
-      ),
-      _DateChip(
-        label: 'This Month',
+      _DatePreset(
+        label: 'Bulan Ini',
         from: DateTime(now.year, now.month, 1),
-        to: now,
+        to: today,
       ),
     ];
 
-    bool isDateSelected(_DateChip chip) {
-      if (chip.from == null) return history.from == null && history.to == null;
+    bool isDateSelected(_DatePreset preset) {
+      if (preset.from == null) {
+        return history.from == null && history.to == null;
+      }
       if (history.from == null || history.to == null) return false;
-      final a = DateFormat('yyyy-MM-dd').format(chip.from!);
-      final b = DateFormat('yyyy-MM-dd').format(chip.to!);
-      final c = DateFormat('yyyy-MM-dd').format(history.from!);
-      final d = DateFormat('yyyy-MM-dd').format(history.to!);
-      return a == c && b == d;
+      return _isSameDay(preset.from!, history.from!) &&
+          _isSameDay(preset.to!, history.to!);
     }
+
+    final customActive =
+        history.from != null &&
+        history.to != null &&
+        !datePresets.any(isDateSelected);
 
     final statusOptions = [
       _StatusOption(label: 'All', value: 'ALL'),
       _StatusOption(label: 'Paid', value: 'PAID'),
       _StatusOption(label: 'Pending', value: 'PENDING'),
-      _StatusOption(label: 'Cancelled', value: 'CANCELLED'),
-      _StatusOption(label: 'Failed', value: 'FAILED'),
+      // Data pos-history menyimpan transaksi batal sebagai CANCELLED. Status
+      // FAILED tidak dipakai, jadi pil "Failed" memakai nilai CANCELLED.
+      _StatusOption(label: 'Failed', value: 'CANCELLED'),
     ];
 
     return Container(
+      // Wrap mengecil ke lebar baris terpanjang. Tanpa lebar penuh, Container
+      // ini ikut aturan crossAxisAlignment.center milik Column induk dan seluruh
+      // baris filter bergeser ke tengah layar.
+      width: double.infinity,
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 32,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                ...dateChips.map((chip) {
-                  final active = isDateSelected(chip);
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: _FilterPill(
-                      label: chip.label,
-                      active: active,
-                      onTap: () {
-                        if (chip.from == null) {
-                          ref.read(historyProvider.notifier).clearDateRange();
-                        } else {
-                          ref.read(historyProvider.notifier).setDateRange(chip.from!, chip.to!);
-                        }
-                      },
-                    ),
-                  );
-                }),
-                _FilterPill(
-                  label: 'Custom',
-                  active: false,
-                  icon: LucideIcons.calendar,
-                  onTap: _showDateRangePicker,
-                ),
-              ],
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ...datePresets.map((preset) {
+                return AppFilterChip(
+                  label: preset.label,
+                  active: isDateSelected(preset),
+                  onTap: () {
+                    if (preset.from == null) {
+                      ref.read(historyProvider.notifier).clearDateRange();
+                    } else {
+                      ref
+                          .read(historyProvider.notifier)
+                          .setDateRange(preset.from!, preset.to!);
+                    }
+                  },
+                );
+              }),
+              AppFilterChip(
+                label: 'Rentang',
+                active: customActive,
+                onTap: _showDateRangePicker,
+              ),
+            ],
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 32,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: statusOptions.map((option) {
-                final active =
-                    (history.status == option.value) ||
-                    (history.status == null && option.value == 'ALL');
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: _FilterPill(
-                    label: option.label,
-                    active: active,
-                    onTap: () => ref
-                        .read(historyProvider.notifier)
-                        .setStatus(option.value),
-                  ),
-                );
-              }).toList(),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: statusOptions.map((option) {
+              final active =
+                  (history.status == option.value) ||
+                  (history.status == null && option.value == 'ALL');
+              return AppFilterChip(
+                label: option.label,
+                active: active,
+                onTap: () =>
+                    ref.read(historyProvider.notifier).setStatus(option.value),
+              );
+            }).toList(),
           ),
         ],
       ),
@@ -348,7 +413,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         final payment = order['paymentType'] ?? '';
         final customer = order['customerName'] ?? 'Customer';
         final createdAtRaw = order['createdAt']?.toString();
-        final createdAt = createdAtRaw != null ? DateTime.tryParse(createdAtRaw)?.toLocal() : null;
+        final createdAt = createdAtRaw != null
+            ? DateTime.tryParse(createdAtRaw)?.toLocal()
+            : null;
         final isSelected = _selectedOrderId == id;
 
         final statusInfo = _getStatusInfo(status);
@@ -373,7 +440,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   border: isSelected
-                      ? Border.all(color: AppColors.primary.withValues(alpha: 0.3), width: 1.5)
+                      ? Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.3),
+                          width: 1.5,
+                        )
                       : Border.all(color: Colors.grey.shade100, width: 1),
                 ),
                 child: Column(
@@ -382,13 +452,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       children: [
                         // Time badge
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF3F4F6),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            createdAt != null ? timeFmt.format(createdAt) : '--:--',
+                            createdAt != null
+                                ? timeFmt.format(createdAt)
+                                : '--:--',
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -411,7 +486,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         ),
                         // Status
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: statusInfo.bgColor,
                             borderRadius: BorderRadius.circular(6),
@@ -447,7 +525,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               const SizedBox(height: 2),
                               Row(
                                 children: [
-                                  Icon(payInfo.icon, size: 11, color: AppColors.textSecondary),
+                                  Icon(
+                                    payInfo.icon,
+                                    size: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     payInfo.label,
@@ -537,7 +619,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(LucideIcons.mousePointerClick, size: 40, color: Colors.grey.shade300),
+          Icon(
+            LucideIcons.mousePointerClick,
+            size: 40,
+            color: Colors.grey.shade300,
+          ),
           const SizedBox(height: 12),
           Text(
             'Select an order to view details',
@@ -599,7 +685,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       builder: (_) => DraggableScrollableSheet(
         initialChildSize: 0.85,
         maxChildSize: 0.95,
-        minChildSize: 0.5,
+        // Dikunci di tinggi awal supaya tarik ke bawah di posisi atas langsung
+        // memicu pull-to-refresh, bukan mengecilkan sheet lebih dulu.
+        minChildSize: 0.85,
         expand: false,
         builder: (ctx, scrollCtrl) => ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -611,7 +699,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               automaticallyImplyLeading: false,
               title: Text(
                 'Order Details',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
               ),
               centerTitle: true,
               actions: [
@@ -621,11 +712,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
               ],
             ),
-            body: SingleChildScrollView(
-              controller: scrollCtrl,
-              padding: const EdgeInsets.all(20),
-              child: OrderDetailPanel(order: order),
-            ),
+            body: OrderDetailPanel(order: order, scrollController: scrollCtrl),
           ),
         ),
       ),
@@ -643,7 +730,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Text(
             'Search Orders',
             style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
@@ -653,7 +742,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             decoration: InputDecoration(
               hintText: 'Order ID or customer name',
               hintStyle: GoogleFonts.inter(color: Colors.grey.shade400),
-              prefixIcon: Icon(LucideIcons.search, size: 18, color: Colors.grey.shade400),
+              prefixIcon: Icon(
+                LucideIcons.search,
+                size: 18,
+                color: Colors.grey.shade400,
+              ),
               filled: true,
               fillColor: const Color(0xFFF8F9FA),
               border: OutlineInputBorder(
@@ -671,18 +764,28 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('Cancel', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
             ),
             FilledButton(
               onPressed: () {
-                ref.read(historyProvider.notifier).setSearch(_searchController.text.trim());
+                ref
+                    .read(historyProvider.notifier)
+                    .setSearch(_searchController.text.trim());
                 Navigator.pop(ctx);
               },
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
-              child: Text('Search', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+              child: Text(
+                'Search',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         );
@@ -695,16 +798,40 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   // ═══════════════════════════════════════════════
   Future<void> _showDateRangePicker() async {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final firstDate = DateTime(now.year - 1, now.month, now.day);
+    final state = ref.read(historyProvider);
+
+    // Rentang tersimpan bisa jatuh di luar batas picker setelah beberapa bulan,
+    // dan initialDateRange di luar firstDate..lastDate membuat dialog gagal
+    // dibuka. Kirim hanya kalau masih di dalam batas.
+    DateTimeRange? initial;
+    if (state.from != null && state.to != null) {
+      final start = state.from!;
+      final end = state.to!;
+      if (!start.isBefore(firstDate) && !end.isAfter(today)) {
+        initial = DateTimeRange(start: start, end: end);
+      }
+    }
+
     final picked = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(now.year - 1),
-      lastDate: now,
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          appBarTheme: const AppBarTheme(backgroundColor: AppColors.primary),
-        ),
-        child: child!,
-      ),
+      firstDate: firstDate,
+      lastDate: today,
+      initialDateRange: initial,
+      helpText: 'Pilih rentang tanggal',
+      cancelText: 'Batal',
+      saveText: 'Terapkan',
+      confirmText: 'Terapkan',
+      fieldStartLabelText: 'Dari',
+      fieldEndLabelText: 'Sampai',
+      fieldStartHintText: 'hh/bb/tttt',
+      fieldEndHintText: 'hh/bb/tttt',
+      errorFormatText: 'Format tanggal tidak dikenali',
+      errorInvalidText: 'Tanggal di luar rentang yang tersedia',
+      errorInvalidRangeText: 'Tanggal akhir lebih awal dari tanggal mulai',
+      builder: (ctx, child) =>
+          Theme(data: AppDatePickerTheme.light(Theme.of(ctx)), child: child!),
     );
     if (picked != null) {
       ref.read(historyProvider.notifier).setDateRange(picked.start, picked.end);
@@ -712,63 +839,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 }
 
-// ═══════════════════════════════════════════════
-// FILTER PILL — Minimal, clean
-// ═══════════════════════════════════════════════
-class _FilterPill extends StatelessWidget {
-  final String label;
-  final bool active;
-  final IconData? icon;
-  final VoidCallback onTap;
-
-  const _FilterPill({
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: active ? AppColors.primary : const Color(0xFFF3F4F6),
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 12, color: active ? Colors.white : AppColors.textSecondary),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: active ? Colors.white : AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+bool _isSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
 
 // ═══════════════════════════════════════════════
 // DATA CLASSES
 // ═══════════════════════════════════════════════
-class _DateChip {
+class _DatePreset {
   final String label;
   final DateTime? from;
   final DateTime? to;
-  _DateChip({required this.label, this.from, this.to});
+  const _DatePreset({required this.label, this.from, this.to});
 }
 
 class _StatusOption {

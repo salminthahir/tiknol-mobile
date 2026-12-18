@@ -2,7 +2,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 import 'package:intl/intl.dart';
 import '../core/api_client.dart';
+import '../models/payment_status.dart';
 import '../providers/auth_provider.dart';
+import '../services/order_service.dart';
+
+/// Ringkasan cek pending hari ini, dipakai tombol refresh History untuk
+/// menentukan isi dan warna SnackBar tanpa membuka tiap order satu per satu.
+class PendingCheckSummary {
+  final int checked;
+  final int paid;
+  final int failed;
+  final int errors;
+
+  const PendingCheckSummary({
+    this.checked = 0,
+    this.paid = 0,
+    this.failed = 0,
+    this.errors = 0,
+  });
+
+  int get changed => paid + failed;
+}
 
 class HistoryState {
   final List<dynamic> orders;
@@ -52,6 +72,7 @@ class HistoryState {
     String? status,
     String? paymentType,
     String? searchQuery,
+    bool clearDates = false,
   }) {
     return HistoryState(
       orders: orders ?? this.orders,
@@ -63,8 +84,8 @@ class HistoryState {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       error: error,
       hasMore: hasMore ?? this.hasMore,
-      from: from ?? this.from,
-      to: to ?? this.to,
+      from: clearDates ? null : (from ?? this.from),
+      to: clearDates ? null : (to ?? this.to),
       status: status ?? this.status,
       paymentType: paymentType ?? this.paymentType,
       searchQuery: searchQuery ?? this.searchQuery,
@@ -73,6 +94,8 @@ class HistoryState {
 }
 
 class HistoryNotifier extends Notifier<HistoryState> {
+  bool _checkingPending = false;
+
   @override
   HistoryState build() => const HistoryState();
 
@@ -159,13 +182,98 @@ class HistoryNotifier extends Notifier<HistoryState> {
     return [];
   }
 
+  /// Refresh daftar sekaligus cek semua pembayaran QRIS PENDING hari ini.
+  /// Filter layar tidak diubah; kalau ada status yang berubah, daftar diambil
+  /// ulang sekali agar badge order ikut segar. Mengembalikan null kalau
+  /// pengecekan sebelumnya belum selesai supaya tap beruntun diabaikan.
+  Future<PendingCheckSummary?> refreshWithPendingCheck() async {
+    if (_checkingPending) return null;
+    _checkingPending = true;
+    try {
+      await fetch();
+      final ids = await _fetchPendingTodayIds();
+      if (ids.isEmpty) return const PendingCheckSummary();
+
+      final service = ref.read(orderServiceProvider);
+      var paid = 0;
+      var failed = 0;
+      var errors = 0;
+
+      // Lima request paralel per gelombang: jauh lebih cepat dari sekuensial,
+      // tapi tetap membatasi beban ke Duitku.
+      for (var i = 0; i < ids.length; i += 5) {
+        final end = i + 5 > ids.length ? ids.length : i + 5;
+        final results = await Future.wait(
+          ids.sublist(i, end).map((id) async {
+            try {
+              return await service.checkPaymentStatus(id);
+            } catch (_) {
+              return null;
+            }
+          }),
+        );
+        for (final status in results) {
+          if (status == null) {
+            errors++;
+          } else if (status == PaymentStatus.paid) {
+            paid++;
+          } else if (status != PaymentStatus.pending) {
+            failed++;
+          }
+        }
+      }
+
+      if (paid + failed > 0) await fetch();
+      return PendingCheckSummary(
+        checked: ids.length,
+        paid: paid,
+        failed: failed,
+        errors: errors,
+      );
+    } finally {
+      _checkingPending = false;
+    }
+  }
+
+  /// Ambil id pending hari ini langsung dari endpoint, mengabaikan filter
+  /// layar. Hanya QRIS/ONLINE yang punya transaksi Duitku untuk dicek.
+  Future<List<String>> _fetchPendingTodayIds() async {
+    final auth = ref.read(authProvider);
+    final api = ref.read(apiClientProvider);
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final branchId = auth.branchId ?? '';
+    final params = <String, String>{
+      if (branchId.isNotEmpty) 'branchId': branchId,
+      'status': 'PENDING',
+      'from': today,
+      'to': today,
+      'page': '1',
+      'limit': '200',
+    };
+    final response = await api.client.get(
+      Uri(path: '/api/admin/pos-history', queryParameters: params).toString(),
+    );
+    final raw = response.data;
+    final list = raw is Map ? raw['data'] : raw;
+    if (list is! List) return const [];
+    return list
+        .whereType<Map>()
+        .where((order) {
+          final type = (order['paymentType'] ?? '').toString().toUpperCase();
+          return type == 'QRIS' || type == 'ONLINE';
+        })
+        .map((order) => order['id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toList();
+  }
+
   void setDateRange(DateTime from, DateTime to) {
     state = state.copyWith(from: from, to: to, page: 1);
     fetch();
   }
 
   void clearDateRange() {
-    state = state.copyWith(from: null, to: null, page: 1);
+    state = state.copyWith(clearDates: true, page: 1);
     fetch();
   }
 
@@ -195,5 +303,6 @@ class HistoryNotifier extends Notifier<HistoryState> {
   }
 }
 
-final historyProvider =
-    NotifierProvider<HistoryNotifier, HistoryState>(HistoryNotifier.new);
+final historyProvider = NotifierProvider<HistoryNotifier, HistoryState>(
+  HistoryNotifier.new,
+);

@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import '../../core/pricing.dart';
+import '../../core/status_feedback.dart';
 import '../../core/theme.dart';
 import '../../models/cart_item.dart';
 import '../../models/payment_status.dart';
@@ -20,7 +21,12 @@ import '../../services/receipt_template_service.dart';
 
 class OrderDetailPanel extends ConsumerStatefulWidget {
   final Map<String, dynamic> order;
-  const OrderDetailPanel({super.key, required this.order});
+  final ScrollController? scrollController;
+  const OrderDetailPanel({
+    super.key,
+    required this.order,
+    this.scrollController,
+  });
 
   @override
   ConsumerState<OrderDetailPanel> createState() => _OrderDetailPanelState();
@@ -41,7 +47,7 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
   void didUpdateWidget(OrderDetailPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Reload state jika order yang dipilih berubah (untuk tablet layout)
-    if (oldWidget.order['id'] != widget.order['id'] || 
+    if (oldWidget.order['id'] != widget.order['id'] ||
         oldWidget.order['status'] != widget.order['status']) {
       setState(() {
         _pendingLoaded = false;
@@ -138,40 +144,47 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
     final cashier = widget.order['cashierName']?.toString();
     final orderType = widget.order['orderType']?.toString() ?? 'DINE_IN';
     final createdRaw = widget.order['createdAt']?.toString();
-    final createdAt = createdRaw != null ? DateTime.tryParse(createdRaw)?.toLocal() : null;
+    final createdAt = createdRaw != null
+        ? DateTime.tryParse(createdRaw)?.toLocal()
+        : null;
     final items = _parseItems(widget.order['items']);
     final voucher = widget.order['voucher'] as Map<String, dynamic>?;
 
     final statusInfo = _getStatusInfo(status);
     final payInfo = _getPaymentInfo(payment);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ═══ HEADER CARD ═══
-          _buildHeaderCard(id, statusInfo, createdAt, dateFmt),
-          const SizedBox(height: 16),
+    return RefreshIndicator(
+      onRefresh: _handlePullRefresh,
+      child: SingleChildScrollView(
+        controller: widget.scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ═══ HEADER CARD ═══
+            _buildHeaderCard(id, statusInfo, createdAt, dateFmt),
+            const SizedBox(height: 16),
 
-          // ═══ INFO GRID ═══
-          _buildInfoCard(customer, orderType, payInfo, cashier, voucher),
-          const SizedBox(height: 16),
+            // ═══ INFO GRID ═══
+            _buildInfoCard(customer, orderType, payInfo, cashier, voucher),
+            const SizedBox(height: 16),
 
-          // ═══ ITEMS CARD ═══
-          _buildItemsCard(items, fmt),
-          const SizedBox(height: 16),
+            // ═══ ITEMS CARD ═══
+            _buildItemsCard(items, fmt),
+            const SizedBox(height: 16),
 
-          // ═══ SUMMARY CARD ═══
-          _buildSummaryCard(subtotal, discount, voucher, total, fmt),
-          const SizedBox(height: 24),
+            // ═══ SUMMARY CARD ═══
+            _buildSummaryCard(subtotal, discount, voucher, total, fmt),
+            const SizedBox(height: 24),
 
-          // ═══ ACTION BUTTON ═══
-          if (status == 'PENDING')
-            _buildPendingActions(id, total.toInt())
-          else
-            _buildReprintButton(),
-        ],
+            // ═══ ACTION BUTTON ═══
+            if (status == 'PENDING')
+              _buildPendingActions(id, total.toInt())
+            else
+              _buildReprintButton(),
+          ],
+        ),
       ),
     );
   }
@@ -212,7 +225,12 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
   // ═══════════════════════════════════════════════
   // HEADER CARD
   // ═══════════════════════════════════════════════
-  Widget _buildHeaderCard(String id, _StatusInfo status, DateTime? createdAt, DateFormat dateFmt) {
+  Widget _buildHeaderCard(
+    String id,
+    _StatusInfo status,
+    DateTime? createdAt,
+    DateFormat dateFmt,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -251,7 +269,10 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: status.bgColor,
                   borderRadius: BorderRadius.circular(8),
@@ -275,7 +296,13 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
   // ═══════════════════════════════════════════════
   // INFO CARD — Grid layout
   // ═══════════════════════════════════════════════
-  Widget _buildInfoCard(String customer, String orderType, _PaymentInfo payInfo, String? cashier, Map<String, dynamic>? voucher) {
+  Widget _buildInfoCard(
+    String customer,
+    String orderType,
+    _PaymentInfo payInfo,
+    String? cashier,
+    Map<String, dynamic>? voucher,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -387,7 +414,7 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
             // dari seharusnya tanpa penjelasan.
             final isPosFallback =
                 priceSourceFromString(item['priceSource']?.toString()) ==
-                    PriceSource.posFallback;
+                PriceSource.posFallback;
 
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
@@ -401,7 +428,10 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
                 children: [
                   // Quantity badge
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(5),
@@ -478,7 +508,13 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
   // ═══════════════════════════════════════════════
   // SUMMARY CARD
   // ═══════════════════════════════════════════════
-  Widget _buildSummaryCard(num subtotal, num discount, Map<String, dynamic>? voucher, num total, NumberFormat fmt) {
+  Widget _buildSummaryCard(
+    num subtotal,
+    num discount,
+    Map<String, dynamic>? voucher,
+    num total,
+    NumberFormat fmt,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -503,10 +539,7 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
             ),
           ],
           const SizedBox(height: 12),
-          Container(
-            height: 1,
-            color: Colors.grey.shade200,
-          ),
+          Container(height: 1, color: Colors.grey.shade200),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -535,7 +568,12 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
     );
   }
 
-  Widget _summaryRow(String label, num value, NumberFormat fmt, {bool isDiscount = false}) {
+  Widget _summaryRow(
+    String label,
+    num value,
+    NumberFormat fmt, {
+    bool isDiscount = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -573,7 +611,9 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Printer tidak terhubung. Atur printer di menu Printer.'),
+                content: Text(
+                  'Printer tidak terhubung. Atur printer di menu Printer.',
+                ),
                 backgroundColor: AppColors.danger,
               ),
             );
@@ -615,13 +655,16 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
             final unitPrices = <String, int>{
               for (final raw in rawItems)
                 if (raw['id'] != null || raw['productId'] != null)
-                  (raw['productId'] ?? raw['id']).toString():
-                      _parseNum(raw['unitPrice'] ?? raw['price']).toInt(),
+                  (raw['productId'] ?? raw['id']).toString(): _parseNum(
+                    raw['unitPrice'] ?? raw['price'],
+                  ).toInt(),
             };
             final fallbackItemCount = rawItems
-                .where((raw) =>
-                    priceSourceFromString(raw['priceSource']?.toString()) ==
-                    PriceSource.posFallback)
+                .where(
+                  (raw) =>
+                      priceSourceFromString(raw['priceSource']?.toString()) ==
+                      PriceSource.posFallback,
+                )
                 .length;
 
             final bytes = await ReceiptGenerator.generateEscPosBytes(
@@ -709,37 +752,72 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
     );
   }
 
+  /// Pull-to-refresh: order pending dicek status pembayarannya, order lain
+  /// cukup memuat ulang daftar. Spinner RefreshIndicator menjadi indikatornya.
+  Future<void> _handlePullRefresh() async {
+    final id = widget.order['id']?.toString() ?? '';
+    final status = widget.order['status']?.toString() ?? '';
+    if (status == 'PENDING' && id.isNotEmpty) {
+      await _checkStatus(id, showProgress: false);
+      return;
+    }
+    await ref.read(historyProvider.notifier).fetch();
+  }
+
+  Future<PaymentStatus?> _checkStatus(
+    String orderId, {
+    bool showProgress = true,
+  }) async {
+    if (showProgress) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Memeriksa status...'),
+          duration: Duration(seconds: 1),
+        ),
+      );
+    }
+
+    try {
+      final orderService = ref.read(orderServiceProvider);
+      final status = await orderService.checkPaymentStatus(orderId);
+
+      if (!mounted) return null;
+
+      final colors = paymentSnackBarColors(status);
+      final isPaid = status == PaymentStatus.paid;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isPaid
+                ? 'Status: SUDAH DIBAYAR!'
+                : 'Status: ${status.name.toUpperCase()}',
+            style: TextStyle(color: colors.foreground),
+          ),
+          backgroundColor: colors.background,
+        ),
+      );
+      // Status final selain pending berarti data di daftar sudah basi.
+      if (status != PaymentStatus.pending) {
+        ref.read(historyProvider.notifier).fetch();
+      }
+      return status;
+    } catch (e) {
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memeriksa: $e'),
+          backgroundColor: AppColors.dangerDeep,
+        ),
+      );
+      return null;
+    }
+  }
+
   Widget _buildCheckStatusButton(String orderId) {
     return SizedBox(
       height: 48,
       child: OutlinedButton.icon(
-        onPressed: () async {
-          try {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Memeriksa status...'), duration: Duration(seconds: 1)),
-            );
-            final orderService = ref.read(orderServiceProvider);
-            final status = await orderService.checkPaymentStatus(orderId);
-
-            if (!context.mounted) return;
-
-            if (status == PaymentStatus.paid) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Status: SUDAH DIBAYAR!'), backgroundColor: AppColors.success),
-              );
-              ref.read(historyProvider.notifier).fetch();
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Status: ${status.name.toUpperCase()}'), backgroundColor: Colors.blue.shade700),
-              );
-            }
-          } catch (e) {
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Gagal memeriksa: $e'), backgroundColor: AppColors.danger),
-            );
-          }
-        },
+        onPressed: () => _checkStatus(orderId),
         icon: const Icon(LucideIcons.refreshCw, size: 16),
         label: Text(
           'CEK STATUS',
@@ -748,7 +826,9 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           side: const BorderSide(color: AppColors.primary),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
     );
@@ -763,35 +843,68 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
           final confirmed = await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.orange.shade800),
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: Colors.orange.shade800,
+                  ),
                   const SizedBox(width: 8),
-                  const Text('Konfirmasi Manual', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Konfirmasi Manual',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ],
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Pastikan Anda telah melihat bukti transfer dari pelanggan.', style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+                  Text(
+                    'Pastikan Anda telah melihat bukti transfer dari pelanggan.',
+                    style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                  ),
                   const SizedBox(height: 12),
-                  Text('Order ID: $orderId', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  Text('Total: Rp ${NumberFormat('#,###', 'id').format(amount)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary)),
+                  Text(
+                    'Order ID: $orderId',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    'Total: Rp ${NumberFormat('#,###', 'id').format(amount)}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: AppColors.primary,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: noteController,
-                    decoration: const InputDecoration(labelText: 'Catatan (opsional)', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Catatan (opsional)',
+                      border: OutlineInputBorder(),
+                    ),
                     maxLines: 2,
                   ),
                 ],
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
                 ElevatedButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                  ),
                   child: const Text('Konfirmasi Pembayaran'),
                 ),
               ],
@@ -801,16 +914,27 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
           if (confirmed == true && context.mounted) {
             try {
               final orderService = ref.read(orderServiceProvider);
-              await orderService.manuallyConfirmPayment(orderId: orderId, note: noteController.text);
+              await orderService.manuallyConfirmPayment(
+                orderId: orderId,
+                note: noteController.text,
+              );
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('✅ Pembayaran dikonfirmasi manual'), backgroundColor: AppColors.success),
+                const SnackBar(
+                  content: Text('✅ Pembayaran dikonfirmasi manual'),
+                  backgroundColor: AppColors.success,
+                ),
               );
               ref.read(historyProvider.notifier).fetch();
             } catch (e) {
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Gagal konfirmasi: ${e.toString().replaceAll('Exception: ', '')}'), backgroundColor: AppColors.danger),
+                SnackBar(
+                  content: Text(
+                    'Gagal konfirmasi: ${e.toString().replaceAll('Exception: ', '')}',
+                  ),
+                  backgroundColor: AppColors.danger,
+                ),
               );
             }
           }
@@ -823,7 +947,9 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.textSecondary,
           side: BorderSide(color: Colors.grey.shade400),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
     );
@@ -899,4 +1025,3 @@ class _PaymentInfo {
   final IconData icon;
   _PaymentInfo(this.label, this.icon);
 }
-
