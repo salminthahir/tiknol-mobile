@@ -358,41 +358,47 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           ],
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _metricCard(
-                'Omzet Neto',
-                'Rp ${f.format(s.netRevenue)}',
-                AppColors.successOnDark,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _metricCard(
+                  'Uang Masuk',
+                  'Rp ${f.format(s.netRevenue)}',
+                  AppColors.successOnDark,
+                  note: 'Sudah dipotong biaya pembayaran',
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _metricCard(
-                'Pengeluaran',
-                'Rp ${f.format(s.totalExpense)}',
-                AppColors.dangerOnDark,
+              const SizedBox(width: 10),
+              Expanded(
+                child: _metricCard(
+                  'Pengeluaran',
+                  'Rp ${f.format(s.totalExpense)}',
+                  AppColors.dangerOnDark,
+                  note: 'Dari catatan pengeluaran',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         _metricCard(
-          'Laba Operasional',
+          'Untung',
           'Rp ${f.format(s.netProfit)}',
           AppColors.reserve,
           wide: true,
+          note: 'Uang masuk dikurangi pengeluaran',
         ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 10,
           runSpacing: 10,
           children: [
-            _smallStat('Omzet Bruto', f.format(s.grossRevenue)),
-            _smallStat('Fee QRIS', f.format(s.totalFee)),
-            _smallStat('Order', '${s.totalOrders}'),
-            _smallStat('Rata-rata', f.format(s.avgOrderValue.round())),
+            _smallStat('Penjualan', f.format(s.grossRevenue)),
+            _smallStat('Biaya Pembayaran', f.format(s.totalFee)),
+            _smallStat('Transaksi', '${s.totalOrders}'),
+            _smallStat('Rata-rata / Transaksi', f.format(s.avgOrderValue.round())),
           ],
         ),
         const SizedBox(height: 18),
@@ -404,7 +410,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           _sectionTitle('Rincian Per Hari'),
           const SizedBox(height: 4),
           Text(
-            'Omzet bruto tiap tanggal. Fee dan laba hanya tersedia untuk total periode.',
+            'Penjualan tiap tanggal. Biaya dan untung hanya dihitung untuk total periode.',
             style: GoogleFonts.inter(color: Colors.white70, fontSize: 11),
           ),
           const SizedBox(height: 8),
@@ -418,7 +424,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         else
           ...data.paymentMethods.map(_paymentMethodCard),
         const SizedBox(height: 18),
-        _sectionTitle('Pengeluaran'),
+        _sectionTitle('Rincian Pengeluaran'),
         const SizedBox(height: 8),
         if (data.expenses.entries.isEmpty)
           _emptyText('Tidak ada pengeluaran pada rentang ini.')
@@ -437,7 +443,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           ),
         if (data.topProducts.isNotEmpty) ...[
           const SizedBox(height: 18),
-          _sectionTitle('Top Produk'),
+          _sectionTitle('Produk Terlaris'),
           const SizedBox(height: 8),
           ...data.topProducts
               .take(5)
@@ -460,9 +466,10 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     return DateFormat('EEE, dd MMM', 'id').format(parsed);
   }
 
-  /// Rincian omzet bruto per tanggal, diambil dari chartData. Endpoint hanya
-  /// memecah omzet bruto per hari; fee, laba, dan jumlah order tetap total
-  /// periode, jadi angka itu tidak ditampilkan per baris agar tidak menebak.
+  /// Rincian penjualan per tanggal, diambil dari chartData. Endpoint hanya
+  /// memecah penjualan per hari; biaya, untung, dan jumlah transaksi tetap
+  /// total periode, jadi angka itu tidak ditampilkan per baris agar tidak
+  /// menebak.
   Widget _buildDailyBreakdown(RevenueData data) {
     final points = data.chartData;
     if (points.isEmpty) return _emptyText('Belum ada data harian.');
@@ -607,6 +614,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     String value,
     Color color, {
     bool wide = false,
+    String? note,
   }) {
     return Container(
       width: wide ? double.infinity : null,
@@ -640,6 +648,17 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
               ),
             ),
           ),
+          if (note != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              note,
+              style: GoogleFonts.inter(
+                color: Colors.white70,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -664,9 +683,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     );
   }
 
-  /// Kartu metode pembayaran: nominal neto jadi angka utama supaya mudah
-  /// dicocokkan saat tutup buku. Bruto, fee, dan jumlah transaksi jadi
-  /// keterangan pendukung.
+  /// Kartu metode pembayaran: nominal yang diterima (setelah biaya) jadi angka
+  /// utama supaya mudah dicocokkan saat tutup buku. Total tagihan, biaya, dan
+  /// jumlah transaksi jadi keterangan pendukung.
   Widget _paymentMethodCard(PaymentMethodStat p) {
     final f = _formatter;
     return Container(
@@ -722,7 +741,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'NETO',
+                    'DITERIMA',
                     style: GoogleFonts.inter(
                       color: Colors.white70,
                       fontSize: 10,
@@ -741,9 +760,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             spacing: 16,
             runSpacing: 4,
             children: [
-              _paymentMeta('Bruto', 'Rp ${f.format(p.gross)}', Colors.white70),
+              _paymentMeta('Total', 'Rp ${f.format(p.gross)}', Colors.white70),
               _paymentMeta(
-                'Fee',
+                'Biaya',
                 'Rp ${f.format(p.fee)}',
                 p.fee > 0 ? AppColors.dangerOnDark : Colors.white70,
               ),
