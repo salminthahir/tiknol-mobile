@@ -79,10 +79,13 @@ class ProductService {
   }
 
   Future<Product> updateProduct(Product product) async {
+    // Harga dasar global tidak dikirim dari aplikasi kasir: satu-satunya harga
+    // yang diedit di sini adalah branchPrice cabang aktif. Tanpa ini, menyimpan
+    // produk atau mengganti status tersedia akan menimpa harga dasar semua
+    // cabang dengan harga cabang ini.
     final body = <String, dynamic>{
       'id': product.id,
       'name': product.name,
-      'price': product.price,
       'category': product.category,
       'image': product.image,
       'description': product.description,

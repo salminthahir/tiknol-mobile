@@ -37,7 +37,6 @@ class _ProductManagementScreenState
   // Form controllers
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
-  final _branchPriceController = TextEditingController();
   final _grabPriceController = TextEditingController();
   final Map<String, TextEditingController> _posSizeControllers = {
     'M': TextEditingController(),
@@ -72,7 +71,6 @@ class _ProductManagementScreenState
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
-    _branchPriceController.dispose();
     _grabPriceController.dispose();
     for (final controller in _posSizeControllers.values) {
       controller.dispose();
@@ -137,7 +135,6 @@ class _ProductManagementScreenState
       if (product != null) {
         _nameController.text = product.name;
         _priceController.text = product.price.toString();
-        _branchPriceController.text = product.branchPrice?.toString() ?? '';
         _grabPriceController.text = product.grabPrice?.toString() ?? '';
         for (final size in _posSizeControllers.keys) {
           final pos = product.sizePrices[size] ?? product.branchPrice;
@@ -168,7 +165,6 @@ class _ProductManagementScreenState
       } else {
         _nameController.clear();
         _priceController.clear();
-        _branchPriceController.clear();
         _grabPriceController.clear();
         for (final controller in _posSizeControllers.values) {
           controller.clear();
@@ -310,12 +306,9 @@ class _ProductManagementScreenState
       final service = ref.read(productServiceProvider);
       final price =
           int.tryParse(_priceController.text.replaceAll('.', '')) ?? 0;
-      final branchPriceText = _branchPriceController.text
-          .replaceAll('.', '')
-          .trim();
-      final branchPrice = branchPriceText.isNotEmpty
-          ? int.tryParse(branchPriceText)
-          : null;
+      // Satu harga di form ini = harga efektif cabang. Disimpan sebagai
+      // branchPrice; harga dasar global tidak disentuh dari layar kasir.
+      final branchPrice = price;
 
       final grabPriceText =
           _grabPriceController.text.replaceAll('.', '').trim();
@@ -337,7 +330,7 @@ class _ProductManagementScreenState
 
       // Harga Grab di bawah harga POS biasanya salah input, tapi tidak selalu
       // (mis. promo platform). Jadi hanya diberi peringatan, tidak diblokir.
-      final posPriceForCompare = branchPrice ?? price;
+      final posPriceForCompare = price;
       if (grabPrice != null && grabPrice < posPriceForCompare && mounted) {
         final proceed = await showDialog<bool>(
           context: context,
@@ -1204,21 +1197,14 @@ class _ProductManagementScreenState
           _formField('Nama Produk', _nameController, 'Contoh: Americano'),
           const SizedBox(height: 10),
           _formField(
-            'Harga (Rp)',
+            'Harga Jual (Rp)',
             _priceController,
             'Contoh: 25000',
             isPrice: true,
           ),
-          const SizedBox(height: 10),
-          _formField(
-            'Harga Cabang (opsional)',
-            _branchPriceController,
-            'Kosong = gunakan harga dasar',
-            isPrice: true,
-          ),
           const SizedBox(height: 4),
           Text(
-            'Kosongkan jika harga sama dengan harga dasar',
+            'Harga yang dipakai di cabang ini untuk POS.',
             style: GoogleFonts.inter(fontSize: 9, color: Colors.grey.shade400),
           ),
           const SizedBox(height: 10),
@@ -1319,26 +1305,9 @@ class _ProductManagementScreenState
             }).toList(),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Text(
-                'Tersedia',
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const Spacer(),
-              Switch(
-                value: _isAvailable,
-                onChanged: (v) {
-                  setState(() => _isAvailable = v);
-                  _markDirty();
-                },
-                activeTrackColor: AppColors.success,
-              ),
-            ],
+          Text(
+            'Status tersedia (tampil di POS atau tidak) diatur dari halaman Inventory.',
+            style: GoogleFonts.inter(fontSize: 9, color: Colors.grey.shade400),
           ),
           const SizedBox(height: 10),
           Text(
