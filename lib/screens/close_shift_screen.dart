@@ -22,6 +22,7 @@ class CloseShiftScreen extends ConsumerStatefulWidget {
 class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  int _visibleTab = 0;
   int _step = 1;
   int _expectedCash = 0;
   int _difference = 0;
@@ -41,14 +42,23 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_onTabChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadLedger();
       _loadSummary();
     });
   }
 
+  /// FAB catat pengeluaran hanya tampil di tab rekap, karena di tab tutup
+  /// shift tombol itu akan menutupi CTA hitung fisik.
+  void _onTabChanged() {
+    if (_tabController.index == _visibleTab) return;
+    setState(() => _visibleTab = _tabController.index);
+  }
+
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _notesController.dispose();
     super.dispose();
@@ -229,6 +239,15 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
           ),
         ],
       ),
+      floatingActionButton: shiftState.hasActiveShift && _visibleTab == 0
+          ? FloatingActionButton(
+              onPressed: _openCashDialog,
+              backgroundColor: AppColors.reserve,
+              foregroundColor: Colors.black,
+              tooltip: 'Catat pengeluaran',
+              child: const Icon(Icons.add, size: 30),
+            )
+          : null,
     );
   }
 
@@ -257,7 +276,8 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
       color: AppColors.reserve,
       backgroundColor: AppColors.posCardBg,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        // Ruang bawah ekstra supaya FAB "+" tidak menutupi CTA terakhir.
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
         children: [
           // Info header card
           Container(
@@ -584,25 +604,6 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
               ),
             ),
           const SizedBox(height: 24),
-          // Catat pengeluaran langsung dari rekap.
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton.icon(
-              onPressed: _openCashDialog,
-              icon: const Icon(Icons.account_balance_wallet, size: 16),
-              label: Text('Catat Pengeluaran',
-                  style: GoogleFonts.spaceMono(
-                      fontWeight: FontWeight.w700, letterSpacing: 1)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.reserve,
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
           // CTA pindah ke tab tutup shift
           SizedBox(
             width: double.infinity,

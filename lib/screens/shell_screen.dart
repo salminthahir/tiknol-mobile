@@ -91,9 +91,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   _navItem(LucideIcons.clock, 'History', location == '/history', () async {
                     await _handleNavigation(context, '/history');
                   }),
-                  _navItem(LucideIcons.barChart3, 'Revenue', location == '/revenue', () async {
-                    await _handleNavigation(context, '/revenue');
-                  }),
                   _navItem(LucideIcons.printer, 'Printer', location == '/printer', () async {
                     await _handleNavigation(context, '/printer');
                   }),
@@ -103,7 +100,10 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   _navItem(LucideIcons.packageCheck, 'Inventory', location == '/inventory', () async {
                     await _handleNavigation(context, '/inventory');
                   }),
-                  _navItem(LucideIcons.wallet, 'Tutup\nShift', location == '/close-shift', () async {
+                  _navItem(LucideIcons.barChart3, 'Revenue', location == '/revenue', () async {
+                    await _handleNavigation(context, '/revenue');
+                  }),
+                  _navItem(LucideIcons.wallet, 'Shift', location == '/close-shift', () async {
                     await _handleNavigation(context, '/close-shift');
                   }),
                 ],

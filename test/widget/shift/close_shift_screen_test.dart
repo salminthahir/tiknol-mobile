@@ -185,6 +185,34 @@ void main() {
     });
   });
 
+  group('FAB catat pengeluaran', () {
+    testWidgets('tampil di tab rekap dan membuka dialog catat kas', (
+      tester,
+    ) async {
+      setTabletViewport(tester);
+      await tester.pumpWidget(createScreen(_FakeShiftNotifier()));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Catat pengeluaran'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Catat pengeluaran'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Catat Kas / Pengeluaran'), findsOneWidget);
+    });
+
+    testWidgets('hilang saat pindah ke tab tutup shift', (tester) async {
+      setTabletViewport(tester);
+      await tester.pumpWidget(createScreen(_FakeShiftNotifier()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tutup Shift'));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Catat pengeluaran'), findsNothing);
+    });
+  });
+
   group('Bug #2 regression: step 1 gagal tidak boleh lanjut ke step 2', () {
     testWidgets('jika closeShift step 1 gagal, UI tetap di step 1 dan tampilkan error',
         (tester) async {
