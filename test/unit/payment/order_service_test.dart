@@ -60,6 +60,8 @@ void main() {
         totalAmount: 50000,
         subtotal: 50000,
         discountAmount: 0,
+        shiftId: 'shift-1',
+        uangDiterima: 50000,
         voucherId: null,
       );
 
@@ -101,6 +103,8 @@ void main() {
         totalAmount: 25000,
         subtotal: 25000,
         discountAmount: 0,
+        shiftId: 'shift-1',
+        uangDiterima: 25000,
       );
 
       final captured = verify(() => mockDio.post(
@@ -130,6 +134,8 @@ void main() {
           totalAmount: 25000,
           subtotal: 25000,
           discountAmount: 0,
+          shiftId: 'shift-1',
+          uangDiterima: 25000,
         ),
         throwsA(isA<Exception>().having(
           (e) => e.toString(),

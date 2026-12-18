@@ -75,6 +75,7 @@ class ShiftService {
     required int amount,
     required String note,
     String? clientTxnId,
+    ExpenseCategory? category,
   }) async {
     final api = ref.read(apiClientProvider);
     final backendType = type == CashLedgerType.cashOut ? 'CASH_OUT' : 'CASH_IN_OTHER';
@@ -85,6 +86,8 @@ class ShiftService {
         'type': backendType,
         'amount': amount,
         'note': note,
+        if (type == CashLedgerType.cashOut && category != null)
+          'category': category.apiValue,
         if (clientTxnId != null) 'clientTxnId': clientTxnId,
       },
     );

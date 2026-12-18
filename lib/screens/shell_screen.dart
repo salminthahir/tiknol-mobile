@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/kitchen_config_provider.dart';
 import '../providers/printer_settings_provider.dart';
 import '../providers/shift_provider.dart';
 import '../providers/active_qris_provider.dart';
@@ -45,6 +46,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   Widget _buildNavRail() {
     final location = GoRouterState.of(context).matchedLocation;
     final auth = ref.watch(authProvider);
+    final kitchenEnabled = ref.watch(kitchenEnabledProvider);
 
     return Container(
       width: 72,
@@ -82,11 +84,15 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   _navItem(LucideIcons.layoutGrid, 'POS', location == '/pos', () async {
                     await _handleNavigation(context, '/pos');
                   }),
-                  _navItem(LucideIcons.chefHat, 'Kitchen', location == '/kitchen', () async {
-                    await _handleNavigation(context, '/kitchen');
-                  }),
+                  if (kitchenEnabled)
+                    _navItem(LucideIcons.chefHat, 'Kitchen', location == '/kitchen', () async {
+                      await _handleNavigation(context, '/kitchen');
+                    }),
                   _navItem(LucideIcons.clock, 'History', location == '/history', () async {
                     await _handleNavigation(context, '/history');
+                  }),
+                  _navItem(LucideIcons.barChart3, 'Revenue', location == '/revenue', () async {
+                    await _handleNavigation(context, '/revenue');
                   }),
                   _navItem(LucideIcons.printer, 'Printer', location == '/printer', () async {
                     await _handleNavigation(context, '/printer');

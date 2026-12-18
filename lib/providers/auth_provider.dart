@@ -11,6 +11,7 @@ class AuthState {
   final String? branchId;
   final String? branchName;
   final String? branchCode;
+  final bool isGlobalAccess;
   final String? error;
 
   const AuthState({
@@ -22,6 +23,7 @@ class AuthState {
     this.branchId,
     this.branchName,
     this.branchCode,
+    this.isGlobalAccess = false,
     this.error,
   });
 
@@ -34,6 +36,7 @@ class AuthState {
     String? branchId,
     String? branchName,
     String? branchCode,
+    bool? isGlobalAccess,
     String? error,
   }) {
     return AuthState(
@@ -45,6 +48,7 @@ class AuthState {
       branchId: branchId ?? this.branchId,
       branchName: branchName ?? this.branchName,
       branchCode: branchCode ?? this.branchCode,
+      isGlobalAccess: isGlobalAccess ?? this.isGlobalAccess,
       error: error,
     );
   }
@@ -75,6 +79,7 @@ class AuthNotifier extends Notifier<AuthState> {
       branchId: saved['branchId'],
       branchName: saved['branchName'],
       branchCode: saved['branchCode'],
+      isGlobalAccess: saved['isGlobalAccess'] == 'true',
     );
   }
 
@@ -93,6 +98,7 @@ class AuthNotifier extends Notifier<AuthState> {
         branchId: user['branchId'],
         branchName: user['branchName'],
         branchCode: user['branchCode'],
+        isGlobalAccess: user['isGlobalAccess'] == true,
       );
       return true;
     } on DioException catch (e) {

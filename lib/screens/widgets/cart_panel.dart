@@ -133,7 +133,7 @@ class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
           final line = (widget.lines != null && entry.key < widget.lines!.length)
               ? widget.lines![entry.key]
               : null;
-          final unitPrice = line?.unitPrice ?? item.product.price;
+          final unitPrice = line?.unitPrice ?? item.unitPrice;
           final isFallback = line?.isFallback ?? false;
 
           return Padding(
@@ -926,7 +926,11 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     final List<PricedLine>? grabLines = isGrab
         ? cart
             .map((item) {
-              final resolution = resolveUnitPrice(item.product, PriceMode.grab);
+              final resolution = resolveUnitPrice(
+                item.product,
+                PriceMode.grab,
+                size: item.selectedSize,
+              );
               return PricedLine(
                 productId: item.product.id,
                 name: item.displayName,
@@ -1066,13 +1070,17 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     final printerService = PrinterService();
     final isGrab = paymentType == 'GRAB';
 
-    // Harga per baris untuk struk. Untuk GRAB nilainya berasal dari respons
-    // server, sehingga struk dan database pasti sama.
-    final Map<String, int> unitPrices = {
-      for (final line in lines ?? const <PricedLine>[]) line.productId: line.unitPrice,
-    };
+    // Harga per baris untuk struk, dipetakan dengan key baris cart (produk +
+    // varian) supaya dua ukuran produk yang sama tidak saling menimpa. Untuk
+    // GRAB nilainya berasal dari respons server, sehingga struk dan database
+    // pasti sama.
+    final Map<String, int> unitPrices = {};
+    for (var i = 0; i < items.length; i++) {
+      final line = (lines != null && i < lines.length) ? lines[i] : null;
+      unitPrices[items[i].key] = line?.unitPrice ?? items[i].unitPrice;
+    }
 
-    int unitPriceOf(CartItem item) => unitPrices[item.product.id] ?? item.product.price;
+    int unitPriceOf(CartItem item) => unitPrices[item.key] ?? item.unitPrice;
 
     showDialog(
       context: context,

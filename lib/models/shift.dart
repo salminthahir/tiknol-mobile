@@ -111,6 +111,9 @@ class ShiftSummary {
   final int totalCash;
   final int totalQris;
   final int totalGrab;
+  final int totalFee;
+  final int totalExpense;
+  final int netProfit;
 
   ShiftSummary({
     required this.shiftId,
@@ -119,6 +122,9 @@ class ShiftSummary {
     required this.totalCash,
     required this.totalQris,
     required this.totalGrab,
+    this.totalFee = 0,
+    this.totalExpense = 0,
+    this.netProfit = 0,
   });
 
   factory ShiftSummary.fromJson(Map<String, dynamic> json) {
@@ -129,6 +135,9 @@ class ShiftSummary {
       totalCash: (json['totalCash'] as num?)?.toInt() ?? 0,
       totalQris: (json['totalQris'] as num?)?.toInt() ?? 0,
       totalGrab: (json['totalGrab'] as num?)?.toInt() ?? 0,
+      totalFee: (json['totalFee'] as num?)?.toInt() ?? 0,
+      totalExpense: (json['totalExpense'] as num?)?.toInt() ?? 0,
+      netProfit: (json['netProfit'] as num?)?.toInt() ?? 0,
     );
   }
 }

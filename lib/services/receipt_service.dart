@@ -9,9 +9,11 @@ import '../models/receipt_template.dart';
 class ReceiptGenerator {
   /// Generate ESC/POS bytes for thermal printer (58mm = 32 chars default).
   ///
-  /// [unitPrices] memetakan id produk ke harga satuan yang benar-benar dipakai
-  /// pada transaksi. Untuk order GRAB nilainya berasal dari harga Grab (atau
-  /// fallback POS), bukan `product.price` di cart.
+  /// [unitPrices] memetakan key baris cart (`CartItem.key`, unik per produk +
+  /// varian) ke harga satuan yang benar-benar dipakai pada transaksi. Untuk
+  /// order GRAB nilainya berasal dari harga Grab (atau fallback POS), bukan
+  /// `product.price` di cart. Key per varian mencegah dua ukuran produk yang
+  /// sama saling menimpa.
   static Future<Uint8List> generateEscPosBytes({
     required String orderId,
     required List<CartItem> items,
@@ -112,7 +114,7 @@ class ReceiptGenerator {
     for (final item in items) {
       final name = item.displayName;
       final qty = item.qty;
-      final price = unitPrices?[item.product.id] ?? item.product.price;
+      final price = unitPrices?[item.key] ?? item.unitPrice;
       final itemTotal = qty * price;
 
       bytes += generator.text(name, styles: PosStyles(align: PosAlign.left, bold: template.bold));
@@ -249,7 +251,7 @@ class ReceiptGenerator {
     for (final item in items) {
       final name = item.displayName;
       final qty = item.qty;
-      final price = unitPrices?[item.product.id] ?? item.product.price;
+      final price = unitPrices?[item.key] ?? item.unitPrice;
       final itemTotal = qty * price;
       buf.writeln(name);
       if (template.itemFormat == ReceiptItemFormat.qtyXpriceTotal) {

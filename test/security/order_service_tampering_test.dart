@@ -109,6 +109,8 @@ void main() {
         totalAmount: 50000,
         subtotal: 50000,
         discountAmount: 0,
+        shiftId: 'shift-1',
+        uangDiterima: 50000,
       );
 
       final captured = verify(() => mockDio.post(

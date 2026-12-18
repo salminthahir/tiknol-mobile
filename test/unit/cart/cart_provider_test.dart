@@ -196,9 +196,9 @@ void main() {
       ));
 
       final total = container.read(cartTotalProvider);
-      // Catatan: CartItem.subtotal menggunakan product.price, bukan branchPrice
-      // Ini mungkin bug yang perlu diperbaiki — test mendokumentasikan behavior saat ini
-      expect(total, 25000); // Saat ini pakai base price
+      // Cart memakai harga efektif cabang (branchPrice) untuk varian tanpa
+      // harga per ukuran.
+      expect(total, 23000);
     });
   });
 

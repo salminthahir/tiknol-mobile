@@ -39,6 +39,14 @@ class _ProductManagementScreenState
   final _priceController = TextEditingController();
   final _branchPriceController = TextEditingController();
   final _grabPriceController = TextEditingController();
+  final Map<String, TextEditingController> _posSizeControllers = {
+    'M': TextEditingController(),
+    'L': TextEditingController(),
+  };
+  final Map<String, TextEditingController> _grabSizeControllers = {
+    'M': TextEditingController(),
+    'L': TextEditingController(),
+  };
   final _descriptionController = TextEditingController();
   String _category = 'COFFEE';
   String? _imageUrl;
@@ -48,6 +56,7 @@ class _ProductManagementScreenState
   bool _isHot = true;
   bool _isSizeM = true;
   bool _isSizeL = false;
+  List<String> _legacySizes = [];
   bool _isAvailable = true;
 
   static const _categories = ['ALL', 'COFFEE', 'NON-COFFEE', 'SNACK', 'MEALS'];
@@ -65,6 +74,12 @@ class _ProductManagementScreenState
     _priceController.dispose();
     _branchPriceController.dispose();
     _grabPriceController.dispose();
+    for (final controller in _posSizeControllers.values) {
+      controller.dispose();
+    }
+    for (final controller in _grabSizeControllers.values) {
+      controller.dispose();
+    }
     _descriptionController.dispose();
     super.dispose();
   }
@@ -124,6 +139,12 @@ class _ProductManagementScreenState
         _priceController.text = product.price.toString();
         _branchPriceController.text = product.branchPrice?.toString() ?? '';
         _grabPriceController.text = product.grabPrice?.toString() ?? '';
+        for (final size in _posSizeControllers.keys) {
+          final pos = product.sizePrices[size] ?? product.branchPrice;
+          final grab = product.grabSizePrices[size] ?? product.grabPrice;
+          _posSizeControllers[size]!.text = pos?.toString() ?? '';
+          _grabSizeControllers[size]!.text = grab?.toString() ?? '';
+        }
         _descriptionController.text = product.description ?? '';
         _category = product.category.toUpperCase();
         _imageUrl = product.image;
@@ -135,6 +156,9 @@ class _ProductManagementScreenState
           _isHot = product.customizationOptions!.temps.contains('HOT');
           _isSizeM = product.customizationOptions!.sizes.contains('M');
           _isSizeL = product.customizationOptions!.sizes.contains('L');
+          _legacySizes = product.customizationOptions!.sizes
+              .where((s) => s != 'M' && s != 'L')
+              .toList();
         } else {
           _isIce = true;
           _isHot = true;
@@ -146,6 +170,12 @@ class _ProductManagementScreenState
         _priceController.clear();
         _branchPriceController.clear();
         _grabPriceController.clear();
+        for (final controller in _posSizeControllers.values) {
+          controller.clear();
+        }
+        for (final controller in _grabSizeControllers.values) {
+          controller.clear();
+        }
         _descriptionController.clear();
         _category = 'COFFEE';
         _imageUrl = null;
@@ -156,6 +186,7 @@ class _ProductManagementScreenState
         _isHot = true;
         _isSizeM = true;
         _isSizeL = false;
+        _legacySizes = [];
       }
     });
   }
@@ -340,6 +371,38 @@ class _ProductManagementScreenState
         }
       }
 
+      final enabledSizes = <String>[];
+      if (_hasCustomization) {
+        if (_isSizeM) enabledSizes.add('M');
+        if (_isSizeL) enabledSizes.add('L');
+      }
+
+      // Harga per ukuran wajib lengkap untuk POS dan Grab saat varian aktif.
+      final posSizePrices = <String, int>{};
+      final grabSizePrices = <String, int>{};
+      for (final size in enabledSizes) {
+        final posText = _posSizeControllers[size]!.text.replaceAll('.', '').trim();
+        final grabText = _grabSizeControllers[size]!.text.replaceAll('.', '').trim();
+        final pos = int.tryParse(posText);
+        final grab = int.tryParse(grabText);
+        if (pos == null || pos < 1 || grab == null || grab < 1) {
+          setState(() => _isSaving = false);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Harga POS dan Grab ukuran $size wajib diisi minimal 1',
+                ),
+                backgroundColor: AppColors.danger,
+              ),
+            );
+          }
+          return;
+        }
+        posSizePrices[size] = pos;
+        grabSizePrices[size] = grab;
+      }
+
       String? imageUrl = _imageUrl;
       if (_imageFile != null) {
         try {
@@ -367,6 +430,9 @@ class _ProductManagementScreenState
         final sizes = <String>[];
         if (_isSizeM) sizes.add('M');
         if (_isSizeL) sizes.add('L');
+        // Produk lama dengan label ukuran non-M/L: pertahankan labelnya agar
+        // tidak terhapus diam-diam saat admin menyimpan produk.
+        if (sizes.isEmpty) sizes.addAll(_legacySizes);
         customOptions = CustomizationOptions(temps: temps, sizes: sizes);
       }
 
@@ -376,6 +442,8 @@ class _ProductManagementScreenState
           price: price,
           branchPrice: branchPrice,
           grabPrice: grabPrice,
+          sizePrices: posSizePrices,
+          grabSizePrices: grabSizePrices,
           category: _category,
           description: _descriptionController.text.trim().isEmpty
               ? null
@@ -400,6 +468,8 @@ class _ProductManagementScreenState
           isAvailable: _isAvailable,
           branchPrice: branchPrice,
           grabPrice: grabPrice,
+          sizePrices: posSizePrices,
+          grabSizePrices: grabSizePrices,
         );
       }
 
@@ -773,23 +843,36 @@ class _ProductManagementScreenState
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    '${product.category} • Rp ${formatter.format(product.price)}',
+                    '${product.category} • Rp ${formatter.format(product.displayPrice)}'
+                    '${product.hasCustomization && (product.customizationOptions?.sizes.isNotEmpty ?? false) ? ' (${product.customizationOptions!.sizes.join('/')})' : ''}',
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       color: AppColors.textSecondary,
                     ),
                   ),
+                  if (!product.hasSizePricing)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        'Harga varian belum diatur',
+                        style: GoogleFonts.inter(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.warning,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 2),
                   // Indikator harga Grab: memudahkan audit produk mana yang
                   // masih memakai fallback harga POS saat checkout Grab.
                   Text(
-                    product.grabPrice != null
-                        ? 'Grab Rp ${formatter.format(product.grabPrice)}'
+                    product.grabPrice != null || product.grabSizePrices.isNotEmpty
+                        ? 'Grab sudah diatur'
                         : 'Grab belum diatur',
                     style: GoogleFonts.inter(
                       fontSize: 9,
                       fontWeight: FontWeight.w600,
-                      color: product.grabPrice != null
+                      color: product.grabPrice != null || product.grabSizePrices.isNotEmpty
                           ? AppColors.grabDeep
                           : AppColors.warning,
                     ),
@@ -1151,6 +1234,50 @@ class _ProductManagementScreenState
             'Kosong = pakai harga POS, dan checkout Grab akan meminta konfirmasi kasir.',
             style: GoogleFonts.inter(fontSize: 9, color: Colors.grey.shade400),
           ),
+          if (_hasCustomization && (_isSizeM || _isSizeL)) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 10),
+            Text(
+              'Harga Varian per Ukuran',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700,
+                fontSize: 11,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Text(
+              'Harga untuk cabang ini. Semua ukuran aktif wajib diisi POS dan Grab.',
+              style: GoogleFonts.inter(fontSize: 9, color: Colors.grey.shade400),
+            ),
+            const SizedBox(height: 8),
+            for (final size in const ['M', 'L'])
+              if ((size == 'M' && _isSizeM) || (size == 'L' && _isSizeL))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _formField(
+                          'POS $size',
+                          _posSizeControllers[size]!,
+                          'Wajib',
+                          isPrice: true,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _formField(
+                          'Grab $size',
+                          _grabSizeControllers[size]!,
+                          'Wajib',
+                          isPrice: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
           const SizedBox(height: 10),
           Text(
             'Kategori',

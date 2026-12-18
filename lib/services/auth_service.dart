@@ -32,6 +32,10 @@ class AuthService {
       await _storage.write(key: Constants.branchIdKey, value: user['branchId'] ?? '');
       await _storage.write(key: Constants.branchNameKey, value: user['branchName'] ?? '');
       await _storage.write(key: Constants.branchCodeKey, value: user['branchCode'] ?? '');
+      await _storage.write(
+        key: Constants.isGlobalAccessKey,
+        value: (user['isGlobalAccess'] == true).toString(),
+      );
 
       return user;
     }
@@ -55,6 +59,7 @@ class AuthService {
       'branchId': await _storage.read(key: Constants.branchIdKey),
       'branchName': await _storage.read(key: Constants.branchNameKey),
       'branchCode': await _storage.read(key: Constants.branchCodeKey),
+      'isGlobalAccess': await _storage.read(key: Constants.isGlobalAccessKey),
     };
   }
 

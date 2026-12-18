@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
+import 'services/kitchen_config_service.dart';
 import 'services/server_config_service.dart';
 
 void main() async {
@@ -16,6 +17,8 @@ void main() async {
 
   // Pre-load saved server URL so ApiClient uses correct baseUrl on first request
   await ServerConfigService.getBaseUrl(); // warm up SharedPreferences
+  // Load the Kitchen tab preference before the router resolves its redirect.
+  await KitchenConfigService.load();
 
   runApp(const ProviderScope(child: TiknolPosApp()));
 }

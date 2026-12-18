@@ -5,6 +5,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/kitchen_config_provider.dart';
 import '../services/server_config_service.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -166,6 +167,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
             const SizedBox(height: 24),
 
+            // Grup: Pengaturan
+            _groupHeader('Pengaturan'),
+            _toggleGroup(
+              icon: LucideIcons.chefHat,
+              label: 'Tab Kitchen',
+              subtitle: 'Tampilkan Kitchen Control di navigasi',
+              value: ref.watch(kitchenEnabledProvider),
+              onChanged: (value) async {
+                await ref.read(kitchenEnabledProvider.notifier).setEnabled(value);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(value
+                        ? 'Tab Kitchen diaktifkan'
+                        : 'Tab Kitchen disembunyikan'),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 24),
+
             // Grup: Sistem
             _groupHeader('Sistem'),
             _infoGroup([
@@ -255,6 +280,45 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ],
           );
         }).toList(),
+      ),
+    );
+  }
+
+  Widget _toggleGroup({
+    required IconData icon,
+    required String label,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        secondary: Icon(icon, size: 18, color: AppColors.textSecondary),
+        title: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        value: value,
+        activeThumbColor: AppColors.primary,
+        onChanged: onChanged,
       ),
     );
   }

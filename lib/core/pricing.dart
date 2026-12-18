@@ -28,27 +28,33 @@ class PriceResolution {
 
 /// Harga satuan efektif untuk [product] pada [mode].
 ///
-/// Rantai GRAB: `grabPrice -> branchPrice -> price`. Dua mata uang terakhir
-/// adalah harga POS, jadi hasilnya ditandai [PriceSource.posFallback] supaya
-/// checkout bisa meminta konfirmasi kasir.
+/// Rantai GRAB: `grabSizePrices[size] -> grabPrice -> sizePrices[size] ->
+/// branchPrice -> price`. Bila tidak ada harga Grab asli, hasilnya ditandai
+/// [PriceSource.posFallback] supaya checkout bisa meminta konfirmasi kasir.
+///
+/// Rantai POS: `sizePrices[size] -> branchPrice -> price`.
 ///
 /// Catatan: server tetap otoritatif saat checkout. Fungsi ini hanya untuk
 /// tampilan awal di dialog, dan nilainya bisa berbeda bila data produk di
 /// perangkat sudah usang.
-PriceResolution resolveUnitPrice(Product product, PriceMode mode) {
+PriceResolution resolveUnitPrice(Product product, PriceMode mode, {String? size}) {
   if (mode == PriceMode.grab) {
+    final grabSizePrice = size != null ? product.grabSizePrices[size] : null;
+    if (grabSizePrice != null && grabSizePrice > 0) {
+      return PriceResolution(unitPrice: grabSizePrice, source: PriceSource.grab);
+    }
     final grabPrice = product.grabPrice;
     if (grabPrice != null && grabPrice > 0) {
       return PriceResolution(unitPrice: grabPrice, source: PriceSource.grab);
     }
     return PriceResolution(
-      unitPrice: product.branchPrice ?? product.price,
+      unitPrice: product.posPriceForSize(size),
       source: PriceSource.posFallback,
     );
   }
 
   return PriceResolution(
-    unitPrice: product.branchPrice ?? product.price,
+    unitPrice: product.posPriceForSize(size),
     source: PriceSource.pos,
   );
 }
@@ -57,13 +63,17 @@ PriceResolution resolveUnitPrice(Product product, PriceMode mode) {
 int resolveSubtotal(List<CartItem> cart, PriceMode mode) {
   return cart.fold(
     0,
-    (sum, item) => sum + resolveUnitPrice(item.product, mode).unitPrice * item.qty,
+    (sum, item) =>
+        sum + resolveUnitPrice(item.product, mode, size: item.selectedSize).unitPrice * item.qty,
   );
 }
 
 /// Jumlah baris cart yang memakai fallback harga POS pada [mode].
 int resolveFallbackCount(List<CartItem> cart, PriceMode mode) {
-  return cart.where((item) => resolveUnitPrice(item.product, mode).isFallback).length;
+  return cart
+      .where((item) =>
+          resolveUnitPrice(item.product, mode, size: item.selectedSize).isFallback)
+      .length;
 }
 
 String priceSourceLabel(PriceSource source) {

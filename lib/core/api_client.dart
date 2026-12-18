@@ -95,5 +95,7 @@ class ApiClient {
     await _storage.delete(key: Constants.userRoleKey);
     await _storage.delete(key: Constants.branchIdKey);
     await _storage.delete(key: Constants.branchNameKey);
+    await _storage.delete(key: Constants.branchCodeKey);
+    await _storage.delete(key: Constants.isGlobalAccessKey);
   }
 }

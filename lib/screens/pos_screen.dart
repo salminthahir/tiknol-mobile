@@ -17,6 +17,7 @@ import '../services/printer_service.dart';
 import 'widgets/cart_panel.dart';
 import 'widgets/skeleton_screens.dart';
 import 'widgets/open_shift_bottom_sheet.dart';
+import 'widgets/manual_cash_entry_dialog.dart';
 import 'package:go_router/go_router.dart';
 
 class PosScreen extends ConsumerStatefulWidget {
@@ -189,6 +190,26 @@ class _PosScreenState extends ConsumerState<PosScreen>
     );
   }
 
+  Future<void> _openCashDialog() async {
+    final shift = ref.read(shiftProvider);
+    if (!shift.hasActiveShift) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Buka shift terlebih dahulu untuk mencatat kas.'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (_) => const ManualCashEntryDialog(),
+    );
+    if (result == true) {
+      ref.read(shiftProvider.notifier).refreshExpectedCash();
+    }
+  }
+
   // ── Tablet Header ──
   Widget _buildTabletHeader(AuthState auth) {
     final printerService = PrinterService();
@@ -237,6 +258,15 @@ class _PosScreenState extends ConsumerState<PosScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _ShiftStatusBadge(onTap: () => context.go('/close-shift')),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: _openCashDialog,
+                    child: const Icon(
+                      LucideIcons.wallet,
+                      size: 18,
+                      color: AppColors.reserve,
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   StreamBuilder<bool>(
                     stream: printerService.connectionState,
@@ -334,6 +364,15 @@ class _PosScreenState extends ConsumerState<PosScreen>
                   _ShiftStatusBadge(
                     compact: true,
                     onTap: () => context.go('/close-shift'),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: _openCashDialog,
+                    child: const Icon(
+                      LucideIcons.wallet,
+                      size: 16,
+                      color: AppColors.reserve,
+                    ),
                   ),
                   const SizedBox(width: 6),
                   StreamBuilder<bool>(
@@ -901,6 +940,22 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                             ),
                           ),
                           const SizedBox(height: 3),
+                          if (widget.product.hasCustomization &&
+                              (widget.product.customizationOptions?.sizes.isNotEmpty ??
+                                  false))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Text(
+                                widget.product.customizationOptions!.sizes
+                                    .join('/'),
+                                style: GoogleFonts.spaceMono(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1,
+                                  color: Colors.white54,
+                                ),
+                              ),
+                            ),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
@@ -911,7 +966,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              '${(widget.product.price / 1000).toStringAsFixed(0)}K',
+                              '${(widget.product.displayPrice / 1000).toStringAsFixed(0)}K',
                               style: GoogleFonts.spaceMono(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
@@ -1037,7 +1092,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Rp ${formatter.format(product.price)}',
+                    'Rp ${formatter.format(product.posPriceForSize(selectedSize))}',
                     style: GoogleFonts.spaceMono(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -1157,16 +1212,31 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                 width: isSelected ? 2 : 1,
                               ),
                             ),
-                            child: Text(
-                              s,
-                              style: GoogleFonts.spaceMono(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1,
-                                color: isSelected
-                                    ? Colors.black
-                                    : Colors.white70,
-                              ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  s,
+                                  style: GoogleFonts.spaceMono(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1,
+                                    color: isSelected
+                                        ? Colors.black
+                                        : Colors.white70,
+                                  ),
+                                ),
+                                Text(
+                                  'Rp ${formatter.format(product.posPriceForSize(s))}',
+                                  style: GoogleFonts.spaceMono(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w600,
+                                    color: isSelected
+                                        ? Colors.black87
+                                        : Colors.white38,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -1198,10 +1268,10 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                         ),
                       ),
                       child: Text(
-                        'ADD TO CART',
+                        'TAMBAH • Rp ${formatter.format(product.posPriceForSize(selectedSize))}',
                         style: GoogleFonts.spaceMono(
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 3,
+                          letterSpacing: 2,
                         ),
                       ),
                     ),

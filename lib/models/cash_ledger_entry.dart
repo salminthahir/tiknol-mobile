@@ -3,6 +3,47 @@ enum CashLedgerType {
   cashInOther,
 }
 
+enum ExpenseCategory {
+  bahanBaku,
+  operasional,
+  lainnya;
+
+  String get apiValue {
+    switch (this) {
+      case ExpenseCategory.bahanBaku:
+        return 'BAHAN_BAKU';
+      case ExpenseCategory.operasional:
+        return 'OPERASIONAL';
+      case ExpenseCategory.lainnya:
+        return 'LAINNYA';
+    }
+  }
+
+  String get label {
+    switch (this) {
+      case ExpenseCategory.bahanBaku:
+        return 'Bahan Baku';
+      case ExpenseCategory.operasional:
+        return 'Operasional';
+      case ExpenseCategory.lainnya:
+        return 'Lainnya';
+    }
+  }
+
+  static ExpenseCategory? fromApi(String? raw) {
+    switch (raw) {
+      case 'BAHAN_BAKU':
+        return ExpenseCategory.bahanBaku;
+      case 'OPERASIONAL':
+        return ExpenseCategory.operasional;
+      case 'LAINNYA':
+        return ExpenseCategory.lainnya;
+      default:
+        return null;
+    }
+  }
+}
+
 class CashLedgerEntry {
   final String id;
   final String shiftId;
@@ -11,6 +52,8 @@ class CashLedgerEntry {
   final String? refOrderId;
   final String? note;
   final String? clientTxnId;
+  final ExpenseCategory? category;
+  final String? warning;
   final DateTime createdAt;
 
   CashLedgerEntry({
@@ -21,6 +64,8 @@ class CashLedgerEntry {
     this.refOrderId,
     this.note,
     this.clientTxnId,
+    this.category,
+    this.warning,
     required this.createdAt,
   });
 
@@ -35,9 +80,17 @@ class CashLedgerEntry {
       refOrderId: json['refOrderId'] as String?,
       note: json['note'] as String?,
       clientTxnId: json['clientTxnId'] as String?,
+      category: ExpenseCategory.fromApi(json['expenseCategory'] as String?),
+      warning: json['warning'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }
+
+  /// Kategori untuk tampilan. CASH_OUT lama tanpa kategori tampil LAINNYA.
+  ExpenseCategory? get displayCategory =>
+      type == CashLedgerType.cashOut
+          ? (category ?? ExpenseCategory.lainnya)
+          : null;
 
   String get typeLabel {
     switch (type) {

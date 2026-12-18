@@ -10,6 +10,7 @@ import '../services/shift_service.dart' as shift_svc;
 import '../models/cash_ledger_entry.dart';
 import '../models/shift.dart';
 import 'widgets/denomination_input.dart';
+import 'widgets/manual_cash_entry_dialog.dart';
 
 class CloseShiftScreen extends ConsumerStatefulWidget {
   const CloseShiftScreen({super.key});
@@ -341,7 +342,7 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
           ),
           const SizedBox(height: 12),
           _summaryCard(
-            label: 'Omzet Kas Bersih',
+            label: 'Kas Bersih',
             value: 'Rp ${f.format(shiftState.expectedCash - shift.startCash)}',
             icon: Icons.payments,
             color: AppColors.success,
@@ -426,6 +427,36 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
               value: 'Rp ${f.format(_summary!.totalGrab)}',
               icon: Icons.delivery_dining,
               color: AppColors.grab,
+              wide: true,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _summaryCard(
+                    label: 'Pengeluaran',
+                    value: 'Rp ${f.format(_summary!.totalExpense)}',
+                    icon: Icons.remove_circle_outline,
+                    color: AppColors.danger,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _summaryCard(
+                    label: 'Fee QRIS',
+                    value: 'Rp ${f.format(_summary!.totalFee)}',
+                    icon: Icons.percent,
+                    color: AppColors.warning,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _summaryCard(
+              label: 'Laba Shift',
+              value: 'Rp ${f.format(_summary!.netProfit)}',
+              icon: Icons.account_balance,
+              color: AppColors.reserve,
               wide: true,
             ),
           ],
@@ -522,7 +553,12 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
-                                    DateFormat('HH:mm', 'id').format(entry.createdAt),
+                                    [
+                                      DateFormat('HH:mm', 'id')
+                                          .format(entry.createdAt),
+                                      if (entry.displayCategory != null)
+                                        entry.displayCategory!.label,
+                                    ].join(' • '),
                                     style: GoogleFonts.inter(
                                         color: Colors.white38, fontSize: 11),
                                   ),
@@ -548,6 +584,25 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
               ),
             ),
           const SizedBox(height: 24),
+          // Catat pengeluaran langsung dari rekap.
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: _openCashDialog,
+              icon: const Icon(Icons.account_balance_wallet, size: 16),
+              label: Text('Catat Pengeluaran',
+                  style: GoogleFonts.spaceMono(
+                      fontWeight: FontWeight.w700, letterSpacing: 1)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.reserve,
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           // CTA pindah ke tab tutup shift
           SizedBox(
             width: double.infinity,
@@ -569,6 +624,18 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
         ],
       ),
     );
+  }
+
+  Future<void> _openCashDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (_) => const ManualCashEntryDialog(),
+    );
+    if (result == true) {
+      ref.read(shiftProvider.notifier).refreshExpectedCash();
+      _loadLedger();
+      _loadSummary();
+    }
   }
 
   Widget _summaryCard({

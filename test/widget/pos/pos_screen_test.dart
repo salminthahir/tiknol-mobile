@@ -142,7 +142,7 @@ void main() {
       await tester.pump();
 
       // Tap Add to Cart
-      await tester.tap(find.text('ADD TO CART'));
+      await tester.tap(find.textContaining('TAMBAH'));
       await tester.pumpAndSettle();
 
       // Bottom sheet should close

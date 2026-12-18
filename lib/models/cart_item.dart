@@ -25,7 +25,10 @@ class CartItem {
     return '${product.name} (${parts.join('/')})';
   }
 
-  int get subtotal => product.price * qty;
+  /// Harga satuan efektif untuk varian yang dipilih.
+  int get unitPrice => product.posPriceForSize(selectedSize);
+
+  int get subtotal => unitPrice * qty;
 
   CartItem copyWith({int? qty}) {
     return CartItem(

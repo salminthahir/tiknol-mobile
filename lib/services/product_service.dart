@@ -41,6 +41,8 @@ class ProductService {
     bool isAvailable = true,
     int? branchPrice,
     int? grabPrice,
+    Map<String, int>? sizePrices,
+    Map<String, int>? grabSizePrices,
   }) async {
     final response = await _api.client.post(
       '/api/admin/products',
@@ -62,6 +64,10 @@ class ProductService {
               'isAvailable': isAvailable,
               'branchPrice': branchPrice,
               'grabPrice': grabPrice,
+              if (sizePrices != null && sizePrices.isNotEmpty)
+                'sizePrices': sizePrices,
+              if (grabSizePrices != null && grabSizePrices.isNotEmpty)
+                'grabSizePrices': grabSizePrices,
             },
           ],
       },
@@ -93,6 +99,11 @@ class ProductService {
       body['isAvailable'] = product.isAvailable;
       body['branchPrice'] = product.branchPrice;
       body['grabPrice'] = product.grabPrice;
+      // Map dikirim eksplisit (termasuk kosong) agar penghapusan harga varian
+      // juga sampai ke server. Server mewajibkan semua ukuran terisi saat
+      // produk masih bervarian.
+      body['sizePrices'] = product.sizePrices;
+      body['grabSizePrices'] = product.grabSizePrices;
     }
 
     final response = await _api.client.put('/api/admin/products', data: body);

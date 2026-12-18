@@ -174,6 +174,7 @@ class ShiftNotifier extends Notifier<ShiftState> {
     required CashLedgerType type,
     required int amount,
     required String note,
+    ExpenseCategory? category,
   }) async {
     if (!state.hasActiveShift) return null;
     if (_busy) return null;
@@ -184,6 +185,7 @@ class ShiftNotifier extends Notifier<ShiftState> {
         type: type,
         amount: amount,
         note: note,
+        category: category,
       );
       await refreshExpectedCash();
       return entry;

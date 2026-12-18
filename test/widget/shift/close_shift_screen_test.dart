@@ -112,6 +112,7 @@ void main() {
         totalOmzet: 0,
         totalCash: 0,
         totalQris: 0,
+        totalGrab: 0,
       ),
     );
   });
@@ -142,22 +143,21 @@ void main() {
       await tester.tap(find.text('Tutup Shift'));
       await tester.pumpAndSettle();
 
-      // Input pecahan: 1 lembar 100.000 + 3 lembar 10.000 + 1 lembar 5.000 + ...
-      // agar totalnya != expectedCash + difference secara "kebetulan".
-      // Kita gunakan input field pertama (100.000) diisi 1, dan field kedua (50.000) diisi 1,
-      // lalu field ketiga (20.000) diisi 1, keempat (10.000) diisi 1, kelima (5.000) diisi 1,
-      // keenam (2.000) diisi 1, ketujuh (1.000) diisi 3 => total = 188000.
-      // Untuk kesederhanaan, cukup isi 1 field bernilai besar: 100.000 x 1 dan 20.000 x 1 dan 10.000 x 1
-      // dan 5.000 x 1 dan 2.000 x 1 dan 1.000 x 3 = 100000+20000+10000+5000+2000+3000 = 140000... 
-      // Kita sengaja pilih nilai fisik ASLI = 138000 (BEDA dari expectedCash 140000 - difference -2000 = 142000
-      // sehingga jika bug muncul -yaitu step 2 mengirim expectedCash+difference=138000- kita tidak bisa
-      // bedakan dari physicalCount asli bila kebetulan sama. Maka kita pastikan nilai fisik ASLI unik: 137000.
-      final textFields = find.byType(TextField);
-      // TextField pertama dalam DenominationInput adalah pecahan 100.000
-      await tester.enterText(textFields.at(0), '1'); // 100.000 x 1 = 100000
-      await tester.enterText(textFields.at(3), '3'); // 10.000 x 3 = 30000
-      await tester.enterText(textFields.at(4), '1'); // 5.000 x 1 = 5000
-      await tester.enterText(textFields.at(6), '2'); // 1.000 x 2 = 2000
+      // Hitung fisik lewat tombol pecahan: 100.000 x1 + 10.000 x3 +
+      // 5.000 x1 + 1.000 x2 = 137.000. Nilai ini sengaja unik agar jika
+      // step 2 salah mengirim expectedCash + difference (138.000), test gagal.
+      // DenominationInput memakai tombol tap: setiap tap = tambah 1 lembar.
+      Future<void> tapDenom(String value, int times) async {
+        for (var i = 0; i < times; i++) {
+          await tester.tap(find.byKey(ValueKey('denom_$value')));
+          await tester.pump();
+        }
+      }
+
+      await tapDenom('100000', 1); // 100.000 x 1 = 100000
+      await tapDenom('10000', 3); // 10.000 x 3 = 30000
+      await tapDenom('5000', 1); // 5.000 x 1 = 5000
+      await tapDenom('1000', 2); // 1.000 x 2 = 2000
       // total physicalCountStep1 = 100000 + 30000 + 5000 + 2000 = 137000
       await tester.pumpAndSettle();
 
