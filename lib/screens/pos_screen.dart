@@ -936,17 +936,17 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                   '/',
                                 ),
                                 style: GoogleFonts.spaceMono(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
                                   color: Colors.white70,
                                 ),
                               ),
                             ),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
+                              horizontal: 10,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.reserve,
@@ -955,9 +955,9 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                             child: Text(
                               '${(widget.product.displayPrice / 1000).toStringAsFixed(0)}K',
                               style: GoogleFonts.spaceMono(
-                                fontSize: 11,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: 2,
+                                letterSpacing: 1.5,
                                 color: Colors.black,
                               ),
                             ),
@@ -1081,7 +1081,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                   Text(
                     'Rp ${formatter.format(product.posPriceForSize(selectedSize))}',
                     style: GoogleFonts.spaceMono(
-                      fontSize: 14,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -1169,7 +1169,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                     Text(
                       'Size',
                       style: GoogleFonts.inter(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
@@ -1211,7 +1211,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                 Text(
                                   s,
                                   style: GoogleFonts.spaceMono(
-                                    fontSize: 11,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 1,
                                     color: isSelected
@@ -1222,11 +1222,11 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                 Text(
                                   'Rp ${formatter.format(product.posPriceForSize(s))}',
                                   style: GoogleFonts.spaceMono(
-                                    fontSize: 9,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: isSelected
                                         ? Colors.black87
-                                        : Colors.white54,
+                                        : Colors.white70,
                                   ),
                                 ),
                               ],

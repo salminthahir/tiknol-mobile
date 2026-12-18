@@ -27,7 +27,7 @@ class _TestAuthNotifier extends AuthNotifier {
 }
 
 void main() {
-  Future<void> openVariantSheet(WidgetTester tester) async {
+  Future<void> pumpPos(WidgetTester tester) async {
     setTabletViewport(tester);
     await tester.pumpWidget(
       ProviderScope(
@@ -55,7 +55,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 100));
+  }
 
+  Future<void> openVariantSheet(WidgetTester tester) async {
+    await pumpPos(tester);
     await tester.tap(find.text('Americano'));
     await tester.pumpAndSettle();
   }
@@ -79,6 +82,38 @@ void main() {
     return container.decoration! as BoxDecoration;
   }
 
+  testWidgets('kartu POS menampilkan M/L dan harga dengan huruf lebih besar', (
+    tester,
+  ) async {
+    await pumpPos(tester);
+
+    final sizes = tester.widget<Text>(find.text('M/L'));
+    expect(sizes.style?.fontSize, 11);
+    expect(sizes.style?.color, Colors.white70);
+
+    final price = tester.widget<Text>(find.text('25K'));
+    expect(price.style?.fontSize, 13);
+
+    await settlePrinterRetry(tester);
+  });
+
+  testWidgets('kartu M/L tidak meluber di layar ponsel tiga kolom', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await pumpPos(tester);
+
+    expect(find.text('M/L'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await settlePrinterRetry(tester);
+  });
+
   testWidgets('size terpilih memakai amber penuh dengan teks hitam', (
     tester,
   ) async {
@@ -92,17 +127,18 @@ void main() {
     expect(tester.widget<Text>(find.text('L')).style?.color, Colors.white70);
 
     // Harga kedua size netral dan memakai token yang lolos AA. Harga di judul
-    // sheet punya ukuran 14, jadi disaring lewat ukuran font.
+    // sheet punya ukuran 16, jadi disaring lewat ukuran font.
     final prices = tester
         .widgetList<Text>(
           find.byWidgetPredicate(
-            (w) => w is Text && w.data == 'Rp 25.000' && w.style?.fontSize == 9,
+            (w) =>
+                w is Text && w.data == 'Rp 25.000' && w.style?.fontSize == 12,
           ),
         )
         .toList();
     expect(prices, hasLength(2));
     expect(prices.first.style?.color, Colors.black87);
-    expect(prices.last.style?.color, Colors.white54);
+    expect(prices.last.style?.color, Colors.white70);
 
     await settlePrinterRetry(tester);
   });
