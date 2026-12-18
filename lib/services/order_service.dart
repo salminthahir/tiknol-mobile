@@ -22,6 +22,7 @@ class OrderService {
     String? voucherId,
     String? clientTransactionId,
     String paymentType = 'CASH',
+    String? qrisMode,
   }) async {
     final api = ref.read(apiClientProvider);
     final txnId = clientTransactionId ?? '${DateTime.now().millisecondsSinceEpoch}';
@@ -49,6 +50,7 @@ class OrderService {
         'clientTransactionId': txnId,
         'createdAt': DateTime.now().toUtc().toIso8601String(),
         'paymentType': paymentType,
+        if (qrisMode != null) 'qrisMode': qrisMode,
       },
     );
 

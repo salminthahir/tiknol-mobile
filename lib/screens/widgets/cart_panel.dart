@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/pricing.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/qris_config_provider.dart';
 import '../../providers/shift_provider.dart';
 import '../../providers/stock_provider.dart';
 import '../../services/order_service.dart';
@@ -51,6 +52,8 @@ class _ConfirmDialogContent extends StatefulWidget {
   final ValueNotifier<bool> cashValidNotifier;
   final ValueNotifier<int> uangDiterimaNotifier;
   final ValueNotifier<bool> fallbackAckNotifier;
+  /// QRIS statis: dana masuk ke rekening toko, bukan lewat Duitku.
+  final bool staticQris;
 
   const _ConfirmDialogContent({
     required this.cart,
@@ -65,6 +68,7 @@ class _ConfirmDialogContent extends StatefulWidget {
     required this.fallbackAckNotifier,
     this.lines,
     this.fallbackCount = 0,
+    this.staticQris = false,
   });
 
   @override
@@ -170,6 +174,37 @@ class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
           ),
         const SizedBox(height: 8),
         if (!isCash) _totalRow(),
+        if (widget.staticQris) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.successDeep.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.successDeep.withValues(alpha: 0.35),
+              ),
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.qr_code_2, size: 18, color: AppColors.successDeep),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'QRIS statis. Pastikan dana sudah masuk ke rekening toko '
+                    'sebelum menekan konfirmasi.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.successDeep,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (isGrab) ...[
           const SizedBox(height: 16),
           Container(
@@ -603,6 +638,95 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     }
   }
 
+  /// Mencatat QRIS statis: dana sudah masuk ke rekening toko, kasir hanya
+  /// mencatat. Tetap `paymentType: 'QRIS'` agar laporan dan struk konsisten,
+  /// tetapi tidak lewat Duitku sehingga tanpa fee 0.7% dan tanpa cash ledger.
+  Future<void> _processStaticQrisPayment() async {
+    if (_submitting) return;
+    final cart = ref.read(cartProvider);
+    if (cart.isEmpty) return;
+
+    final shiftState = ref.read(shiftProvider);
+    if (!shiftState.hasActiveShift || shiftState.currentShift == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak ada shift aktif. Buka shift terlebih dahulu.'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+      return;
+    }
+
+    final customerName = _customerNameController.text;
+    _hasAutoPrinted = false;
+    _submitting = true;
+    setState(() => _isProcessing = true);
+
+    try {
+      final orderService = ref.read(orderServiceProvider);
+      final subtotal = ref.read(cartTotalProvider);
+      final finalTotal = subtotal - _discount;
+
+      final order = await orderService.createCashOrder(
+        customerName: customerName,
+        orderType: _orderType,
+        items: cart,
+        totalAmount: finalTotal,
+        subtotal: subtotal,
+        discountAmount: _discount,
+        shiftId: shiftState.currentShift!.id,
+        uangDiterima: finalTotal,
+        voucherId: _voucher?.voucherId,
+        paymentType: 'QRIS',
+        qrisMode: 'STATIC',
+      );
+
+      final auth = ref.read(authProvider);
+
+      await ref.read(stockProvider.notifier).deductForCart(
+        cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
+      );
+
+      ref.read(cartProvider.notifier).clear();
+      _customerNameController.clear();
+      _voucherController.clear();
+      setState(() {
+        _voucher = null;
+        _voucherError = null;
+        _isProcessing = false;
+      });
+
+      if (mounted) {
+        final isTablet = MediaQuery.sizeOf(context).width > 600;
+        if (!isTablet && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+        _showSuccessDialog(
+          order['id'] ?? '',
+          items: cart,
+          total: finalTotal,
+          paymentType: 'QRIS',
+          subtotal: subtotal,
+          discount: _discount,
+          cashierName: auth.userName ?? 'Staff',
+          branchName: auth.branchName ?? '',
+          customerName: customerName,
+        );
+      }
+    } catch (e) {
+      setState(() => _isProcessing = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_parseError(e)), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      _submitting = false;
+    }
+  }
+
   /// Mencatat order GRAB.
   ///
   /// Harga tidak dikirim dari client. Server me-resolve harga Grab dari database
@@ -965,6 +1089,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
 
     final isCash = paymentType == 'CASH';
     final isGrab = paymentType == 'GRAB';
+    final isStaticQris = paymentType == 'QRIS' && ref.read(qrisStaticProvider);
     final formatter = NumberFormat('#,###', 'id');
 
     // Nilai lama disimpan supaya bisa dipulihkan bila kasir membatalkan dialog.
@@ -1030,6 +1155,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
             cashValidNotifier: cashValidNotifier,
             uangDiterimaNotifier: uangDiterimaNotifier,
             fallbackAckNotifier: fallbackAckNotifier,
+            staticQris: isStaticQris,
           );
 
           return AlertDialog(
@@ -1104,6 +1230,8 @@ class _CartPanelState extends ConsumerState<CartPanel> {
         await _processCashPayment(uangDiterima: uangDiterimaResult);
       } else if (isGrab) {
         await _processGrabOrder(lines: grabLines!);
+      } else if (isStaticQris) {
+        await _processStaticQrisPayment();
       } else {
         await _processOnlinePayment();
       }

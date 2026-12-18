@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
 import 'services/kitchen_config_service.dart';
+import 'services/qris_config_service.dart';
 import 'services/server_config_service.dart';
 
 void main() async {
@@ -19,6 +20,8 @@ void main() async {
   await ServerConfigService.getBaseUrl(); // warm up SharedPreferences
   // Load the Kitchen tab preference before the router resolves its redirect.
   await KitchenConfigService.load();
+  // Mode QRIS perangkat dibaca provider POS saat checkout.
+  await QrisConfigService.load();
 
   runApp(const ProviderScope(child: TiknolPosApp()));
 }

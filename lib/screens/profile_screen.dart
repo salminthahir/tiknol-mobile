@@ -6,6 +6,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kitchen_config_provider.dart';
+import '../providers/qris_config_provider.dart';
 import '../services/server_config_service.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -184,6 +185,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         : 'Tab Kitchen disembunyikan'),
                     behavior: SnackBarBehavior.floating,
                     duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 8),
+
+            _toggleGroup(
+              icon: LucideIcons.qrCode,
+              label: 'QRIS Statis',
+              subtitle: 'Aktif: QRIS toko dicatat manual seperti cash. '
+                  'Nonaktif: QRIS dinamis lewat Duitku.',
+              value: ref.watch(qrisStaticProvider),
+              onChanged: (value) async {
+                await ref.read(qrisStaticProvider.notifier).setStaticMode(value);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(value
+                        ? 'QRIS statis aktif. Tombol QRIS kini mencatat order manual.'
+                        : 'QRIS dinamis aktif. Tombol QRIS membuka QR Duitku.'),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 3),
                   ),
                 );
               },
