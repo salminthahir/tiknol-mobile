@@ -24,6 +24,7 @@ import '../../services/pending_payment_service.dart';
 import '../../providers/active_qris_provider.dart';
 import '../payment_webview.dart';
 import '../qris_payment_screen.dart';
+import 'numeric_keypad.dart';
 
 class CartPanel extends ConsumerStatefulWidget {
   const CartPanel({super.key});
@@ -71,34 +72,20 @@ class _ConfirmDialogContent extends StatefulWidget {
 }
 
 class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
-  final _uangDiterimaController = TextEditingController();
-  int _uangDiterima = 0;
-  int _kembalian = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _uangDiterimaController.addListener(_onUangDiterimaChanged);
-  }
+  // Nominal disimpan di notifier supaya tap keypad hanya me-rebuild bagian
+  // uang/kembalian, bukan seluruh daftar item di dialog.
+  final _received = ValueNotifier<int>(0);
 
   @override
   void dispose() {
-    _uangDiterimaController.dispose();
+    _received.dispose();
     super.dispose();
   }
 
-  void _onUangDiterimaChanged() {
-    final val = int.tryParse(_uangDiterimaController.text.replaceAll(',', '')) ?? 0;
-    setState(() {
-      _uangDiterima = val;
-      _kembalian = val - widget.finalTotal;
-    });
-    widget.uangDiterimaNotifier.value = val;
-    widget.cashValidNotifier.value = val >= widget.finalTotal;
-  }
-
-  void _setQuickAmount(int amount) {
-    _uangDiterimaController.text = amount.toString();
+  void _setReceived(int amount) {
+    _received.value = amount;
+    widget.uangDiterimaNotifier.value = amount;
+    widget.cashValidNotifier.value = amount >= widget.finalTotal;
   }
 
 
@@ -108,10 +95,9 @@ class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
     final isCash = widget.paymentType == 'CASH';
     final isGrab = widget.paymentType == 'GRAB';
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    // Item dan ringkasan bisa discroll, sedangkan total, uang diterima, dan
+    // keypad dipin di bawah agar selalu terlihat walau cart panjang.
+    final summary = <Widget>[
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
@@ -183,77 +169,7 @@ class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
             ],
           ),
         const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('TOTAL', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.black)),
-            Text('Rp ${widget.formatter.format(widget.finalTotal)}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.success)),
-          ],
-        ),
-        if (isCash) ...[
-          const SizedBox(height: 16),
-          TextField(
-            controller: _uangDiterimaController,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w600),
-            decoration: InputDecoration(
-              labelText: 'Uang Diterima',
-              labelStyle: const TextStyle(color: Colors.black54),
-              prefixText: 'Rp ',
-              prefixStyle: const TextStyle(color: Colors.black54, fontWeight: FontWeight.w600),
-              filled: true,
-              fillColor: Colors.grey[100],
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey[400]!)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey[400]!)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: AppColors.reserve, width: 2)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (_uangDiterima > 0)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  _kembalian >= 0 ? 'Kembalian' : 'Kurang',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: _kembalian >= 0 ? AppColors.success : AppColors.danger,
-                  ),
-                ),
-                Text(
-                  'Rp ${widget.formatter.format(_kembalian.abs())}',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: _kembalian >= 0 ? AppColors.success : AppColors.danger,
-                  ),
-                ),
-              ],
-            ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _quickAmounts.map((amount) {
-              final isExact = amount == widget.finalTotal;
-              return ActionChip(
-                label: Text(
-                  isExact ? 'Uang Pas' : '${(amount ~/ 1000)}rb',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isExact ? Colors.white : Colors.black87,
-                    fontWeight: isExact ? FontWeight.w700 : FontWeight.normal,
-                  ),
-                ),
-                backgroundColor: isExact ? AppColors.success : Colors.grey[200],
-                side: BorderSide(color: isExact ? AppColors.success : Colors.grey[400]!),
-                onPressed: () => _setQuickAmount(amount),
-              );
-            }).toList(),
-          ),
-        ],
+        if (!isCash) _totalRow(),
         if (isGrab) ...[
           const SizedBox(height: 16),
           Container(
@@ -347,18 +263,149 @@ class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
             ),
           ],
         ],
+      ];
+
+    final contentColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: summary,
+    );
+
+    if (!isCash) return contentColumn;
+
+    return Column(
+      children: [
+        Expanded(child: SingleChildScrollView(child: contentColumn)),
+        const SizedBox(height: 8),
+        _totalRow(),
+        const SizedBox(height: 10),
+        _cashEntry(),
       ],
     );
   }
 
-  List<int> get _quickAmounts {
-    final t = widget.finalTotal;
-    final rounded = ((t + 999) ~/ 1000) * 1000;
-    // Jika total sudah kelipatan 1000, rounded == t → "Uang Pas" sudah tercakup,
-    // jadi tidak perlu ditambahkan lagi sebagai chip terpisah agar tidak duplikat.
-    final amounts = <int>[t]; // "Uang Pas" selalu ada di posisi pertama
-    if (rounded != t) amounts.insert(0, rounded); // pembulatan ke atas (hanya jika berbeda)
-    amounts.addAll([rounded + 10000, rounded + 50000]);
+  Widget _totalRow() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        const Text('TOTAL', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.black)),
+        Text('Rp ${widget.formatter.format(widget.finalTotal)}',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.success)),
+      ],
+    );
+  }
+
+  Widget _cashEntry() {
+    return CashEntrySection(
+      total: widget.finalTotal,
+      formatter: widget.formatter,
+      received: _received,
+      onChanged: _setReceived,
+    );
+  }
+}
+
+/// Bagian uang diterima + kembalian + keypad. Dipisah dari dialog supaya
+/// bisa dites langsung tanpa ikut memuat seluruh CartPanel.
+class CashEntrySection extends StatelessWidget {
+  final int total;
+  final NumberFormat formatter;
+  final ValueNotifier<int> received;
+  final ValueChanged<int> onChanged;
+
+  const CashEntrySection({
+    super.key,
+    required this.total,
+    required this.formatter,
+    required this.received,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: received,
+      builder: (context, value, _) {
+        final change = value - total;
+        final short = change < 0;
+        final accent = short ? AppColors.danger : AppColors.success;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Uang Diterima',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.black54)),
+                Text('Rp ${formatter.format(value)}',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.black)),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  short ? 'Kurang' : 'Kembalian',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accent),
+                ),
+                Text(
+                  'Rp ${formatter.format(change.abs())}',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: accent),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: quickAmounts.map((amount) {
+                final isExact = amount == total;
+                return ActionChip(
+                  label: Text(
+                    isExact ? 'Uang Pas' : _chipLabel(amount),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isExact ? Colors.white : Colors.black87,
+                      fontWeight: isExact ? FontWeight.w700 : FontWeight.normal,
+                    ),
+                  ),
+                  backgroundColor: isExact ? AppColors.success : Colors.grey[200],
+                  side: BorderSide(color: isExact ? AppColors.success : Colors.grey[400]!),
+                  onPressed: () => onChanged(amount),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 8),
+            NumericKeypad(value: value, onChanged: onChanged),
+          ],
+        );
+      },
+    );
+  }
+
+  String _chipLabel(int amount) {
+    if (amount % 1000 == 0) return '${amount ~/ 1000}rb';
+    return 'Rp ${formatter.format(amount)}';
+  }
+
+  /// Nominal uang kertas yang mungkin diserahkan pelanggan: pecahan terdekat
+  /// di atas total, bukan penambahan matematis dari pembulatan.
+  List<int> get quickAmounts {
+    const notes = [5000, 10000, 20000, 50000, 100000];
+    final amounts = <int>[total];
+    for (final note in notes) {
+      if (note <= total) continue;
+      amounts.add(note);
+      if (amounts.length == 3) break;
+    }
+    // Total di atas 100rb: bulatkan ke kelipatan 50rb terdekat di atasnya.
+    if (amounts.length == 1) {
+      final rounded = ((total + 49999) ~/ 50000) * 50000;
+      amounts.add(rounded);
+      amounts.add(rounded + 50000);
+    }
     return amounts;
   }
 }
@@ -970,8 +1017,24 @@ class _CartPanelState extends ConsumerState<CartPanel> {
           final uangDiterimaNotifier = ValueNotifier<int>(0);
           final fallbackAckNotifier = ValueNotifier<bool>(fallbackCount == 0);
 
+          final content = _ConfirmDialogContent(
+            cart: cart,
+            orderType: _orderType,
+            paymentType: paymentType,
+            total: total,
+            finalTotal: finalTotal,
+            discount: discount,
+            formatter: formatter,
+            lines: grabLines,
+            fallbackCount: fallbackCount,
+            cashValidNotifier: cashValidNotifier,
+            uangDiterimaNotifier: uangDiterimaNotifier,
+            fallbackAckNotifier: fallbackAckNotifier,
+          );
+
           return AlertDialog(
             backgroundColor: Colors.white,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Row(
               children: [
@@ -985,22 +1048,16 @@ class _CartPanelState extends ConsumerState<CartPanel> {
                     style: GoogleFonts.inter(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.black)),
               ],
             ),
-            content: SingleChildScrollView(
-              child: _ConfirmDialogContent(
-                cart: cart,
-                orderType: _orderType,
-                paymentType: paymentType,
-                total: total,
-                finalTotal: finalTotal,
-                discount: discount,
-                formatter: formatter,
-                lines: grabLines,
-                fallbackCount: fallbackCount,
-                cashValidNotifier: cashValidNotifier,
-                uangDiterimaNotifier: uangDiterimaNotifier,
-                fallbackAckNotifier: fallbackAckNotifier,
-              ),
-            ),
+            content: isCash
+                ? SizedBox(
+                    // Lebar eksplisit supaya AlertDialog tidak mengecil mengikuti
+                    // intrinsic width, dan tinggi dibatasi agar total, uang
+                    // diterima, serta keypad selalu terlihat.
+                    width: (MediaQuery.sizeOf(context).width - 80).clamp(240.0, 380.0),
+                    height: (MediaQuery.sizeOf(context).height * 0.62).clamp(260.0, 520.0),
+                    child: content,
+                  )
+                : SingleChildScrollView(child: content),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, null),
