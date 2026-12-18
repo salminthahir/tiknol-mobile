@@ -181,9 +181,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Revenue Cabang',
+                      'Revenue',
                       style: GoogleFonts.spaceMono(
-                        fontSize: 20,
+                        fontSize: 22,
                         fontWeight: FontWeight.w900,
                         color: Colors.white,
                       ),
@@ -200,7 +200,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                             size: 18,
                           ),
                           style: GoogleFonts.inter(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: AppColors.reserve,
                             fontWeight: FontWeight.w600,
                           ),
@@ -225,8 +225,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                       Text(
                         auth.branchName ?? 'Cabang',
                         style: GoogleFonts.inter(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: Colors.white70,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                   ],
@@ -349,7 +350,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                 'Data $periodLabel',
                 style: GoogleFonts.inter(
                   color: Colors.white70,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -404,7 +405,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           const SizedBox(height: 4),
           Text(
             'Omzet bruto tiap tanggal. Fee dan laba hanya tersedia untuk total periode.',
-            style: GoogleFonts.inter(color: Colors.white54, fontSize: 10),
+            style: GoogleFonts.inter(color: Colors.white70, fontSize: 11),
           ),
           const SizedBox(height: 8),
           _buildDailyBreakdown(data),
@@ -415,13 +416,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         if (data.paymentMethods.isEmpty)
           _emptyText('Belum ada transaksi.')
         else
-          ...data.paymentMethods.map(
-            (p) => _rowCard(
-              p.name,
-              '${p.count}x • bruto Rp ${f.format(p.gross)} • fee Rp ${f.format(p.fee)}',
-              AppColors.accent,
-            ),
-          ),
+          ...data.paymentMethods.map(_paymentMethodCard),
         const SizedBox(height: 18),
         _sectionTitle('Pengeluaran'),
         const SizedBox(height: 8),
@@ -505,7 +500,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                         _dayLabel(p),
                         style: GoogleFonts.inter(
                           color: Colors.white70,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -529,7 +524,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   'Rp ${f.format(p.value)}',
                   style: GoogleFonts.spaceMono(
                     color: Colors.white,
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -542,7 +537,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               '$emptyDays hari tanpa transaksi tidak ditampilkan.',
-              style: GoogleFonts.inter(color: Colors.white54, fontSize: 10),
+              style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
             ),
           ),
       ],
@@ -594,7 +589,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   Text(
                     p.name,
                     style: GoogleFonts.spaceMono(
-                      fontSize: 9,
+                      fontSize: 10,
                       color: Colors.white54,
                     ),
                   ),
@@ -627,18 +622,22 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           Text(
             label,
             style: GoogleFonts.inter(
-              color: Colors.white54,
-              fontSize: 11,
+              color: Colors.white70,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: GoogleFonts.spaceMono(
-              color: color,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: GoogleFonts.spaceMono(
+                color: color,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],
@@ -657,10 +656,125 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       child: Text(
         '$label: $value',
         style: GoogleFonts.inter(
-          color: Colors.white70,
-          fontSize: 11,
+          color: Colors.white,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
+      ),
+    );
+  }
+
+  /// Kartu metode pembayaran: nominal neto jadi angka utama supaya mudah
+  /// dicocokkan saat tutup buku. Bruto, fee, dan jumlah transaksi jadi
+  /// keterangan pendukung.
+  Widget _paymentMethodCard(PaymentMethodStat p) {
+    final f = _formatter;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: AppColors.posCartBg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.posDivider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      p.name,
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${p.count} transaksi',
+                      style: GoogleFonts.inter(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'Rp ${f.format(p.net)}',
+                    style: GoogleFonts.spaceMono(
+                      color: AppColors.successOnDark,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'NETO',
+                    style: GoogleFonts.inter(
+                      color: Colors.white70,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(height: 1, color: AppColors.posDivider),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              _paymentMeta('Bruto', 'Rp ${f.format(p.gross)}', Colors.white70),
+              _paymentMeta(
+                'Fee',
+                'Rp ${f.format(p.fee)}',
+                p.fee > 0 ? AppColors.dangerOnDark : Colors.white70,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _paymentMeta(String label, String value, Color valueColor) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label ',
+            style: GoogleFonts.inter(
+              color: Colors.white70,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          TextSpan(
+            text: value,
+            style: GoogleFonts.spaceMono(
+              color: valueColor,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -693,7 +807,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   title,
                   style: GoogleFonts.inter(
                     color: Colors.white,
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -701,8 +815,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   Text(
                     subtitle,
                     style: GoogleFonts.inter(
-                      color: Colors.white54,
-                      fontSize: 10,
+                      color: Colors.white70,
+                      fontSize: 12,
                     ),
                   ),
               ],
@@ -717,8 +831,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     return Text(
       title,
       style: GoogleFonts.inter(
-        color: Colors.white70,
-        fontSize: 13,
+        color: Colors.white,
+        fontSize: 15,
         fontWeight: FontWeight.w700,
       ),
     );
@@ -734,7 +848,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       ),
       child: Text(
         text,
-        style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
+        style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
       ),
     );
   }

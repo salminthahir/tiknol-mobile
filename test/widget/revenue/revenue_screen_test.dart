@@ -123,7 +123,13 @@ void main() {
 
     // Judul seksi tampil di atas latar gelap, bukan putih di krem.
     final sectionTitle = tester.widget<Text>(find.text('Grafik Per Jam'));
-    expect(sectionTitle.style?.color, Colors.white70);
+    expect(sectionTitle.style?.color, Colors.white);
+
+    // Nominal neto di Metode Pembayaran harus menonjol: token kontras tinggi
+    // dan ukuran font lebih besar dari keterangan pendukung.
+    final cashNet = tester.widget<Text>(find.text('Rp 90.000'));
+    expect(cashNet.style?.color, AppColors.successOnDark);
+    expect(cashNet.style!.fontSize! >= 18, isTrue);
   });
 
   testWidgets('pil rentang menandai pilihan aktif', (tester) async {

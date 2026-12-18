@@ -216,7 +216,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget _buildFilters(HistoryState history) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    // Urutan dan rentangnya disamakan dengan pil tanggal Revenue Cabang supaya
+    // Urutan dan rentangnya disamakan dengan pil tanggal Revenue supaya
     // kasir tidak perlu menghafal dua susunan berbeda. "7 Hari" dihitung
     // inklusif (hari ini + 6 hari ke belakang), bukan 8 hari seperti versi lama.
     final datePresets = [
