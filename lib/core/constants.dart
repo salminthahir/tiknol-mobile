@@ -51,4 +51,13 @@ class Constants {
     'APP_VERSION',
     defaultValue: '1.0.0+1',
   );
+
+  /// Lebar minimum jendela agar panel keranjang POS muat di samping katalog:
+  /// nav rail 72 + keranjang 380 + katalog +/- 500.
+  /// Di bawah lebar ini keranjang pindah ke FAB + drawer.
+  static const double posSideCartMinWidth = 960;
+
+  /// Lebar minimum agar daftar dan form produk tampil berdampingan.
+  /// Di bawahnya keduanya bergantian memakai seluruh lebar.
+  static const double productSplitMinWidth = 900;
 }

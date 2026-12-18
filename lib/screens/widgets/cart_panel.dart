@@ -28,7 +28,11 @@ import '../qris_payment_screen.dart';
 import 'numeric_keypad.dart';
 
 class CartPanel extends ConsumerStatefulWidget {
-  const CartPanel({super.key});
+  /// True saat panel dirender sebagai drawer. Setelah transaksi selesai
+  /// drawer ditutup supaya dialog ringkasan tidak tertutup panel.
+  final bool isDrawer;
+
+  const CartPanel({super.key, this.isDrawer = false});
 
   @override
   ConsumerState<CartPanel> createState() => _CartPanelState();
@@ -610,8 +614,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
       });
 
       if (mounted) {
-        final isTablet = MediaQuery.sizeOf(context).width > 600;
-        if (!isTablet && Navigator.of(context).canPop()) {
+        if (widget.isDrawer && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         }
         _showSuccessDialog(
@@ -699,8 +702,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
       });
 
       if (mounted) {
-        final isTablet = MediaQuery.sizeOf(context).width > 600;
-        if (!isTablet && Navigator.of(context).canPop()) {
+        if (widget.isDrawer && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         }
         _showSuccessDialog(
@@ -800,8 +802,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
       });
 
       if (mounted) {
-        final isTablet = MediaQuery.sizeOf(context).width > 600;
-        if (!isTablet && Navigator.of(context).canPop()) {
+        if (widget.isDrawer && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         }
         _showSuccessDialog(

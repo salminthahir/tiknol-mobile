@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/constants.dart';
 import '../core/product_initials.dart';
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
@@ -31,6 +32,7 @@ class PosScreen extends ConsumerStatefulWidget {
 class _PosScreenState extends ConsumerState<PosScreen>
     with SingleTickerProviderStateMixin {
   final _searchController = TextEditingController();
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   late AnimationController _staggerController;
   bool _staggerPlayed = false;
   Timer? _shiftTickTimer;
@@ -76,12 +78,13 @@ class _PosScreenState extends ConsumerState<PosScreen>
     final cartCount = ref.watch(cartItemCountProvider);
     final productsAsync = ref.watch(productsProvider);
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final isTablet = screenWidth > 600;
+    final isWide = screenWidth >= Constants.posSideCartMinWidth;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppColors.posBg,
       body: SafeArea(
-        child: isTablet
+        child: isWide
             ? _buildTabletLayout(
                 auth,
                 products,
@@ -101,10 +104,10 @@ class _PosScreenState extends ConsumerState<PosScreen>
                 productsAsync,
               ),
       ),
-      endDrawer: isTablet ? null : const CartPanel(),
-      floatingActionButton: !isTablet && cartCount > 0
+      endDrawer: isWide ? null : const CartPanel(isDrawer: true),
+      floatingActionButton: !isWide && cartCount > 0
           ? FloatingActionButton.extended(
-              onPressed: () => Scaffold.of(context).openEndDrawer(),
+              onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
               backgroundColor: AppColors.primary,
               icon: Badge(
                 label: Text('$cartCount', style: const TextStyle(fontSize: 10)),
