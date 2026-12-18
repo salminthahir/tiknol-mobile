@@ -10,8 +10,10 @@ import 'package:file_picker/file_picker.dart';
 import '../core/theme.dart';
 import '../models/product.dart';
 import '../providers/product_provider.dart';
+import '../services/category_service.dart';
 import '../services/product_service.dart';
 import '../widgets/image_crop_dialog.dart';
+import '../widgets/new_category_dialog.dart';
 
 class ProductManagementScreen extends ConsumerStatefulWidget {
   const ProductManagementScreen({super.key});
@@ -58,13 +60,29 @@ class _ProductManagementScreenState
   List<String> _legacySizes = [];
   bool _isAvailable = true;
 
-  static const _categories = ['ALL', 'COFFEE', 'NON-COFFEE', 'SNACK', 'MEALS'];
-  static const _formCategories = ['COFFEE', 'NON-COFFEE', 'SNACK', 'MEALS'];
+  /// Kategori buatan admin, disimpan lokal di perangkat ini. Kategori yang
+  /// sudah dipakai produk tidak perlu disimpan: diturunkan dari data produk.
+  List<String> _customCategories = const [];
+
+  /// Semua kategori yang dikenal: bawaan, buatan admin, lalu yang benar-benar
+  /// dipakai produk. Urutan ini dipakai chip filter dan pilihan di form.
+  List<String> get _knownCategories => CategoryService.merge([
+    ...CategoryService.defaults,
+    ..._customCategories,
+    ..._products.map((p) => p.category),
+  ]);
 
   @override
   void initState() {
     super.initState();
+    _loadCategories();
     _loadProducts();
+  }
+
+  Future<void> _loadCategories() async {
+    final categories = await CategoryService.load();
+    if (!mounted) return;
+    setState(() => _customCategories = categories);
   }
 
   @override
@@ -127,7 +145,54 @@ class _ProductManagementScreenState
     }
   }
 
-  void _doSelect(Product? product) {
+  /// Buka form produk baru. [presetCategory] dipakai saat admin baru saja
+  /// membuat kategori dan ingin langsung mengisinya dengan produk.
+  void _startNewProduct({String? presetCategory}) {
+    if (_isDirty) {
+      _showUnsavedDialog(() => _doSelect(null, presetCategory: presetCategory));
+    } else {
+      _doSelect(null, presetCategory: presetCategory);
+    }
+  }
+
+  Future<void> _createCategory() async {
+    final name = await NewCategoryDialog.show(
+      context,
+      existing: _knownCategories,
+    );
+    if (name == null || !mounted) return;
+
+    final categories = await CategoryService.add(name);
+    if (!mounted) return;
+
+    setState(() {
+      _customCategories = categories;
+      // Kalau form sedang terbuka, kategori baru langsung dipakai: admin
+      // biasanya membuat kategori justru untuk produk yang sedang diisi.
+      if (_selectedProduct != null || _isNewProduct) {
+        _category = name;
+        _isDirty = true;
+      }
+    });
+    _activeCategory = name;
+    _applyFilter();
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Kategori $name ditambahkan'),
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Tambah produk',
+            textColor: AppColors.reserve,
+            onPressed: () => _startNewProduct(presetCategory: name),
+          ),
+        ),
+      );
+  }
+
+  void _doSelect(Product? product, {String? presetCategory}) {
     setState(() {
       _selectedProduct = product;
       _isDirty = false;
@@ -173,7 +238,7 @@ class _ProductManagementScreenState
           controller.clear();
         }
         _descriptionController.clear();
-        _category = 'COFFEE';
+        _category = presetCategory ?? CategoryService.defaults.first;
         _imageUrl = null;
         _imageFile = null;
         _hasCustomization = false;
@@ -592,19 +657,99 @@ class _ProductManagementScreenState
               ),
       ),
       floatingActionButton: (_selectedProduct == null && !_isNewProduct)
-          ? FloatingActionButton.extended(
-              onPressed: () => _doSelect(null),
-              backgroundColor: AppColors.reserve,
-              icon: const Icon(LucideIcons.plus, color: Colors.black),
-              label: const Text(
-                'Produk Baru',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.w800,
+          ? MenuAnchor(
+              style: MenuStyle(
+                backgroundColor: const WidgetStatePropertyAll(Colors.white),
+                surfaceTintColor: const WidgetStatePropertyAll(Colors.white),
+                elevation: const WidgetStatePropertyAll(2),
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(vertical: 4),
+                ),
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                ),
+                minimumSize: const WidgetStatePropertyAll(Size(248, 0)),
+              ),
+              menuChildren: [
+                _addMenuAction(
+                  icon: LucideIcons.package,
+                  title: 'Produk baru',
+                  subtitle: 'Tambah menu, harga, dan varian',
+                  onPressed: () => _startNewProduct(),
+                ),
+                _addMenuAction(
+                  icon: LucideIcons.tags,
+                  title: 'Kategori baru',
+                  subtitle: 'Kelompokkan produk di POS',
+                  onPressed: _createCategory,
+                ),
+              ],
+              builder: (context, controller, _) => FloatingActionButton.extended(
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+                backgroundColor: AppColors.reserve,
+                tooltip: 'Tambah produk atau kategori',
+                icon: const Icon(LucideIcons.plus, color: Colors.black),
+                label: const Text(
+                  'Tambah',
+                  style: TextStyle(
+                    color: Colors.black,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             )
           : null,
+    );
+  }
+
+  /// Satu baris aksi di menu tombol Tambah. Tinggi minimum 48dp supaya nyaman
+  /// disentuh di tablet, dengan satu baris penjelas karena konsep "kategori
+  /// sebagai label" tidak selalu jelas bagi staf.
+  Widget _addMenuAction({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onPressed,
+  }) {
+    return MenuItemButton(
+      onPressed: onPressed,
+      style: const ButtonStyle(
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+        minimumSize: WidgetStatePropertyAll(Size(248, 48)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.brandInk),
+          const SizedBox(width: 12),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -721,7 +866,7 @@ class _ProductManagementScreenState
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              children: _categories.map((cat) {
+              children: ['ALL', ..._knownCategories].map((cat) {
                 final active = _activeCategory == cat;
                 return Padding(
                   padding: const EdgeInsets.only(right: 4),
@@ -760,15 +905,7 @@ class _ProductManagementScreenState
           // Product list
           Expanded(
             child: _filteredProducts.isEmpty
-                ? Center(
-                    child: Text(
-                      'Tidak ada produk',
-                      style: GoogleFonts.inter(
-                        color: Colors.grey.shade400,
-                        fontSize: 12,
-                      ),
-                    ),
-                  )
+                ? _buildEmptyList()
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     itemCount: _filteredProducts.length,
@@ -777,6 +914,48 @@ class _ProductManagementScreenState
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Kategori kosong bukan jalan buntu: tawarkan langsung pembuatan produk
+  /// pertamanya. Saat admin sedang mencari, tawaran itu disembunyikan karena
+  /// hasil kosong berarti kata kuncinya tidak cocok, bukan kategorinya kosong.
+  Widget _buildEmptyList() {
+    final category = _activeCategory;
+    final canAddHere = category != 'ALL' && _searchQuery.isEmpty;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              canAddHere ? 'Belum ada produk di $category' : 'Tidak ada produk',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                color: Colors.grey.shade400,
+                fontSize: 12,
+              ),
+            ),
+            if (canAddHere) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => _startNewProduct(presetCategory: category),
+                icon: const Icon(LucideIcons.plus, size: 14),
+                label: const Text('Tambah produk di kategori ini'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.brandInk,
+                  side: const BorderSide(color: AppColors.brandInk),
+                  textStyle: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -1284,33 +1463,72 @@ class _ProductManagementScreenState
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
-            children: _formCategories.map((cat) {
-              final active = _category == cat;
-              return GestureDetector(
-                onTap: () {
-                  setState(() => _category = cat);
-                  _markDirty();
-                },
+            runSpacing: 6,
+            children: [
+              ..._knownCategories.map((cat) {
+                final active = _category == cat;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() => _category = cat);
+                    _markDirty();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? AppColors.reserve
+                          : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      cat,
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: active ? Colors.black : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+              // Jalur kedua ke dialog yang sama: admin sering sadar butuh
+              // kategori baru justru saat sudah di tengah mengisi produk.
+              GestureDetector(
+                onTap: _createCategory,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: active ? AppColors.reserve : const Color(0xFFF3F4F6),
                     borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppColors.brandInk),
                   ),
-                  child: Text(
-                    cat,
-                    style: GoogleFonts.inter(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: active ? Colors.black : AppColors.textSecondary,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.plus,
+                        size: 12,
+                        color: AppColors.brandInk,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Kategori',
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.brandInk,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              );
-            }).toList(),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           Text(
