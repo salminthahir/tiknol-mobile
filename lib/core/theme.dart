@@ -21,6 +21,9 @@ class AppColors {
   static const grabDeep = Color(0xFF1E7A38);
   // Untuk teks peringatan di latar terang. 6,4:1 terhadap putih.
   static const warning = Color(0xFF8A5200);
+  // Teks error di latar terang. danger murni hanya 3,1:1 terhadap putih dan
+  // gagal WCAG AA untuk teks kecil; warna ini 5,4:1.
+  static const dangerInk = Color(0xFFC0392B);
   // Aksen brand untuk latar terang (teks, ikon, border). Selaras amber POS,
   // versi gelap agar tetap 6,4:1 di atas putih dan lolos WCAG AA.
   static const brandInk = warning;
