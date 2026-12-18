@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../core/constants.dart';
 import '../core/theme.dart';
 import '../models/product.dart';
 import '../providers/product_provider.dart';
@@ -190,6 +191,23 @@ class _ProductManagementScreenState
           ),
         ),
       );
+  }
+
+  /// Tutup form dan kembali ke daftar produk (dipakai di layout satu panel).
+  void _backToList() {
+    if (_isDirty) {
+      _showUnsavedDialog(_resetSelection);
+    } else {
+      _resetSelection();
+    }
+  }
+
+  void _resetSelection() {
+    setState(() {
+      _selectedProduct = null;
+      _isNewProduct = false;
+      _isDirty = false;
+    });
   }
 
   void _doSelect(Product? product, {String? presetCategory}) {
@@ -639,6 +657,10 @@ class _ProductManagementScreenState
 
   @override
   Widget build(BuildContext context) {
+    final split = MediaQuery.sizeOf(context).width >=
+        Constants.productSplitMinWidth;
+    final formOpen = _selectedProduct != null || _isNewProduct;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       body: SafeArea(
@@ -646,7 +668,8 @@ class _ProductManagementScreenState
             ? const Center(child: CircularProgressIndicator(color: AppColors.brandInk))
             : _error != null
             ? _buildError()
-            : Row(
+            : split
+            ? Row(
                 children: [
                   // LEFT: Product list
                   SizedBox(width: 340, child: _buildLeftPanel()),
@@ -654,7 +677,9 @@ class _ProductManagementScreenState
                   // RIGHT: Detail / Edit form
                   Expanded(child: _buildRightPanel()),
                 ],
-              ),
+              )
+            // Jendela sempit: daftar dan form bergantian memakai seluruh lebar.
+            : (formOpen ? _buildRightPanel() : _buildLeftPanel()),
       ),
       floatingActionButton: (_selectedProduct == null && !_isNewProduct)
           ? MenuAnchor(
@@ -1128,6 +1153,21 @@ class _ProductManagementScreenState
             ),
             child: Row(
               children: [
+                if (MediaQuery.sizeOf(context).width <
+                    Constants.productSplitMinWidth) ...[
+                  GestureDetector(
+                    onTap: _backToList,
+                    behavior: HitTestBehavior.opaque,
+                    child: const Padding(
+                      padding: EdgeInsets.only(right: 10),
+                      child: Icon(
+                        LucideIcons.arrowLeft,
+                        size: 18,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
                 Expanded(
                   child: Text(
                     _selectedProduct != null
