@@ -39,24 +39,38 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.posCartBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Pengeluaran Melebihi Kas',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 14),
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+            color: Colors.white,
+          ),
         ),
         content: Text(
           'Kas sistem saat ini Rp ${NumberFormat('#,###', 'id').format(expectedCash)}, '
           'sedangkan pengeluaran Rp ${NumberFormat('#,###', 'id').format(_amount)}. '
           'Data tetap disimpan, tetapi periksa kembali catatan kas.',
-          style: GoogleFonts.inter(fontSize: 12),
+          style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white70,
+              textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700),
+            ),
             child: const Text('Periksa Lagi'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.reserve,
+              foregroundColor: Colors.black,
+              textStyle: GoogleFonts.inter(fontWeight: FontWeight.w800),
+            ),
             child: const Text('Tetap Simpan'),
           ),
         ],
@@ -73,12 +87,14 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
     if (!proceed) return;
 
     setState(() => _isLoading = true);
-    final entry = await ref.read(shiftProvider.notifier).recordManualCash(
-      type: _selectedType,
-      amount: _amount,
-      note: _noteController.text.trim(),
-      category: _selectedType == CashLedgerType.cashOut ? _category : null,
-    );
+    final entry = await ref
+        .read(shiftProvider.notifier)
+        .recordManualCash(
+          type: _selectedType,
+          amount: _amount,
+          note: _noteController.text.trim(),
+          category: _selectedType == CashLedgerType.cashOut ? _category : null,
+        );
     setState(() => _isLoading = false);
 
     if (!mounted) return;
@@ -91,15 +107,27 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
             isWarning
                 ? entry.warning!
                 : 'Kas berhasil dicatat: ${entry.typeLabel} Rp ${NumberFormat('#,###', 'id').format(_amount)}',
+            style: GoogleFonts.inter(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          backgroundColor: isWarning ? AppColors.warning : AppColors.success,
+          backgroundColor: isWarning
+              ? AppColors.warning
+              : AppColors.successDeep,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal mencatat kas. Pastikan shift aktif.'),
-          backgroundColor: AppColors.danger,
+        SnackBar(
+          content: Text(
+            'Gagal mencatat kas. Pastikan shift aktif.',
+            style: GoogleFonts.inter(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          backgroundColor: AppColors.dangerDeep,
         ),
       );
     }
@@ -117,12 +145,21 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
-          const Icon(Icons.account_balance_wallet,
-              color: AppColors.reserve, size: 22),
+          const Icon(
+            Icons.account_balance_wallet,
+            color: AppColors.reserve,
+            size: 22,
+          ),
           const SizedBox(width: 10),
-          Text(
-            'Catat Kas / Pengeluaran',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w900, fontSize: 18),
+          Flexible(
+            child: Text(
+              'Catat Kas / Pengeluaran',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w900,
+                fontSize: 18,
+                color: Colors.white,
+              ),
+            ),
           ),
         ],
       ),
@@ -134,9 +171,10 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
             Text(
               'Jenis Transaksi',
               style: GoogleFonts.inter(
-                  color: Colors.white70,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600),
+                color: Colors.white70,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 8),
             Row(
@@ -146,7 +184,7 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
                     label: 'Kas Keluar',
                     type: CashLedgerType.cashOut,
                     icon: Icons.arrow_upward,
-                    color: AppColors.danger,
+                    color: AppColors.dangerOnDark,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -155,7 +193,7 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
                     label: 'Kas Masuk',
                     type: CashLedgerType.cashInOther,
                     icon: Icons.arrow_downward,
-                    color: AppColors.success,
+                    color: AppColors.successOnDark,
                   ),
                 ),
               ],
@@ -165,9 +203,10 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
               Text(
                 'Kategori Pengeluaran',
                 style: GoogleFonts.inter(
-                    color: Colors.white70,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600),
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -179,14 +218,18 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
                     onTap: () => setState(() => _category = cat),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
                         color: selected
                             ? AppColors.reserve.withValues(alpha: 0.2)
                             : AppColors.posBg,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: selected ? AppColors.reserve : Colors.white12,
+                          color: selected
+                              ? AppColors.reserve
+                              : AppColors.posDivider,
                           width: selected ? 2 : 1,
                         ),
                       ),
@@ -209,17 +252,35 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               style: GoogleFonts.inter(color: Colors.white, fontSize: 18),
+              cursorColor: AppColors.reserve,
               decoration: InputDecoration(
                 prefixText: 'Rp ',
-                prefixStyle:
-                    GoogleFonts.inter(color: Colors.white70, fontSize: 18),
+                prefixStyle: GoogleFonts.inter(
+                  color: Colors.white70,
+                  fontSize: 18,
+                ),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: AppColors.posBg,
+                hintText: '0',
+                hintStyle: GoogleFonts.inter(
+                  color: Colors.white54,
+                  fontSize: 18,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
+                  borderSide: const BorderSide(color: AppColors.posDivider),
                 ),
-                hintText: '0',
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: AppColors.posDivider),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: AppColors.reserve,
+                    width: 2,
+                  ),
+                ),
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -229,7 +290,9 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
                 child: Text(
                   '${isCashOut ? 'Kas Keluar' : 'Kas Masuk'}: Rp ${f.format(_amount)}',
                   style: GoogleFonts.inter(
-                    color: isCashOut ? AppColors.danger : AppColors.success,
+                    color: isCashOut
+                        ? AppColors.dangerOnDark
+                        : AppColors.successOnDark,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -239,12 +302,14 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.posBg,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white12),
+                  border: Border.all(color: AppColors.posDivider),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,17 +317,18 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
                     Text(
                       'Kas sistem: Rp ${f.format(expectedCash)}',
                       style: GoogleFonts.inter(
-                          color: Colors.white70,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600),
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Sisa setelah pengeluaran: Rp ${f.format(remaining)}',
                       style: GoogleFonts.inter(
                         color: remaining < 0
-                            ? AppColors.danger
-                            : AppColors.success,
+                            ? AppColors.dangerOnDark
+                            : AppColors.successOnDark,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
@@ -276,18 +342,34 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
               controller: _noteController,
               maxLines: 2,
               style: GoogleFonts.inter(color: Colors.white),
+              cursorColor: AppColors.reserve,
               decoration: InputDecoration(
                 labelText: 'Catatan',
-                labelStyle:
-                    GoogleFonts.inter(color: Colors.white54, fontSize: 13),
+                labelStyle: GoogleFonts.inter(
+                  color: Colors.white70,
+                  fontSize: 13,
+                ),
                 hintText: 'Contoh: Galon + es batu',
-                hintStyle:
-                    GoogleFonts.inter(color: Colors.white24, fontSize: 12),
+                hintStyle: GoogleFonts.inter(
+                  color: Colors.white54,
+                  fontSize: 12,
+                ),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: AppColors.posBg,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
+                  borderSide: const BorderSide(color: AppColors.posDivider),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: AppColors.posDivider),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: AppColors.reserve,
+                    width: 2,
+                  ),
                 ),
               ),
             ),
@@ -300,7 +382,8 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
           child: Text('Batal', style: GoogleFonts.inter(color: Colors.grey)),
         ),
         ElevatedButton(
-          onPressed: _amount > 0 &&
+          onPressed:
+              _amount > 0 &&
                   _noteController.text.trim().isNotEmpty &&
                   !_isLoading
               ? _submit
@@ -309,16 +392,20 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
             backgroundColor: AppColors.reserve,
             foregroundColor: Colors.black,
             disabledBackgroundColor: AppColors.reserve.withValues(alpha: 0.3),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
           child: _isLoading
               ? const SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : Text('Simpan',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w900)),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(
+                  'Simpan',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w900),
+                ),
         ),
       ],
     );
@@ -339,7 +426,7 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
           color: isSelected ? color.withValues(alpha: 0.2) : AppColors.posBg,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? color : Colors.white12,
+            color: isSelected ? color : AppColors.posDivider,
             width: isSelected ? 2 : 1,
           ),
         ),

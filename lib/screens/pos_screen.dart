@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/product_initials.dart';
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/product_provider.dart';
@@ -845,40 +846,21 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          widget.product.image != null
+                          widget.product.image != null &&
+                                  widget.product.image!.isNotEmpty
                               ? CachedNetworkImage(
                                   imageUrl: widget.product.image!,
                                   fit: BoxFit.cover,
-                                  placeholder: (_, _) => Container(
-                                    color: AppColors.posBg,
-                                    child: const Center(
-                                      child: Icon(
-                                        LucideIcons.coffee,
-                                        color: Colors.white30,
-                                        size: 24,
-                                      ),
-                                    ),
+                                  placeholder: (_, _) => _ProductThumbFallback(
+                                    productName: widget.product.name,
                                   ),
-                                  errorWidget: (_, _, _) => Container(
-                                    color: AppColors.posBg,
-                                    child: const Center(
-                                      child: Icon(
-                                        LucideIcons.coffee,
-                                        color: Colors.white30,
-                                        size: 24,
+                                  errorWidget: (_, _, _) =>
+                                      _ProductThumbFallback(
+                                        productName: widget.product.name,
                                       ),
-                                    ),
-                                  ),
                                 )
-                              : Container(
-                                  color: AppColors.posBg,
-                                  child: const Center(
-                                    child: Icon(
-                                      LucideIcons.coffee,
-                                      color: Colors.white30,
-                                      size: 24,
-                                    ),
-                                  ),
+                              : _ProductThumbFallback(
+                                  productName: widget.product.name,
                                 ),
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 80),
@@ -941,18 +923,23 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                           ),
                           const SizedBox(height: 3),
                           if (widget.product.hasCustomization &&
-                              (widget.product.customizationOptions?.sizes.isNotEmpty ??
+                              (widget
+                                      .product
+                                      .customizationOptions
+                                      ?.sizes
+                                      .isNotEmpty ??
                                   false))
                             Padding(
                               padding: const EdgeInsets.only(bottom: 2),
                               child: Text(
-                                widget.product.customizationOptions!.sizes
-                                    .join('/'),
+                                widget.product.customizationOptions!.sizes.join(
+                                  '/',
+                                ),
                                 style: GoogleFonts.spaceMono(
-                                  fontSize: 8,
+                                  fontSize: 9,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 1,
-                                  color: Colors.white54,
+                                  color: Colors.white70,
                                 ),
                               ),
                             ),
@@ -1115,6 +1102,15 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                       spacing: 10,
                       children: product.customizationOptions!.temps.map((t) {
                         final isSelected = selectedTemp == t;
+                        // ICE tetap amber (identitas dingin) dan HOT memakai
+                        // merah gelap. Merah terang lama (#FD5A46) dengan teks
+                        // putih hanya 3,1:1; merah gelap ini 6,5:1.
+                        final selectedBg = t == 'ICE'
+                            ? AppColors.reserve
+                            : AppColors.dangerDeep;
+                        final selectedFg = t == 'ICE'
+                            ? Colors.black
+                            : Colors.white;
                         return GestureDetector(
                           onTap: () => setState(() => selectedTemp = t),
                           child: AnimatedContainer(
@@ -1126,16 +1122,12 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                             ),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? (t == 'ICE'
-                                        ? AppColors.reserve
-                                        : AppColors.danger)
+                                  ? selectedBg
                                   : AppColors.posCardBg,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isSelected
-                                    ? (t == 'ICE'
-                                          ? AppColors.reserve
-                                          : AppColors.danger)
+                                    ? selectedBg
                                     : AppColors.posDivider,
                                 width: isSelected ? 2 : 1,
                               ),
@@ -1149,10 +1141,8 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                       : LucideIcons.flame,
                                   size: 16,
                                   color: isSelected
-                                      ? (t == 'ICE'
-                                            ? Colors.black
-                                            : Colors.white)
-                                      : Colors.grey.shade500,
+                                      ? selectedFg
+                                      : Colors.white54,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -1162,10 +1152,8 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 1,
                                     color: isSelected
-                                        ? (t == 'ICE'
-                                              ? Colors.black
-                                              : Colors.white)
-                                        : Colors.grey.shade600,
+                                        ? selectedFg
+                                        : Colors.white70,
                                   ),
                                 ),
                               ],
@@ -1200,9 +1188,14 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                               horizontal: 20,
                               vertical: 10,
                             ),
+                            // Pil terpilih memakai amber penuh dengan teks hitam
+                            // (12,7:1). Versi lama memakai amber 20% di atas
+                            // kartu gelap dengan teks hitam, hasilnya 2,4:1 dan
+                            // nyaris tak terbaca. Pil tidak terpilih tetap
+                            // netral, teks 6,6:1 dan harga 5,2:1.
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? AppColors.reserve.withValues(alpha: 0.2)
+                                  ? AppColors.reserve
                                   : AppColors.posCardBg,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
@@ -1233,7 +1226,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                                     fontWeight: FontWeight.w600,
                                     color: isSelected
                                         ? Colors.black87
-                                        : Colors.white38,
+                                        : Colors.white54,
                                   ),
                                 ),
                               ],
@@ -1286,7 +1279,54 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
   }
 }
 
-/// Shift status badge — shows OPEN/CLOSED state and elapsed duration.
+/// Thumbnail pengganti untuk produk tanpa foto (atau foto gagal dimuat).
+///
+/// Dulu isinya ikon cangkir kopi, sehingga semua produk tanpa foto terlihat
+/// sama: kasir harus membaca nama di bawahnya untuk membedakan. Sekarang
+/// thumbnail menampilkan inisial nama item (`Klepon Kopi` -> `KK`), jadi item
+/// tanpa foto tetap punya penanda sendiri tanpa menambah warna baru: amber
+/// tetap milik badge harga.
+class _ProductThumbFallback extends StatelessWidget {
+  final String productName;
+
+  const _ProductThumbFallback({required this.productName});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.posBg,
+      alignment: Alignment.center,
+      // Inisial hanya mengulang nama di bawah kartu, jadi disembunyikan dari
+      // pembaca layar agar tidak dibaca dua kali.
+      child: ExcludeSemantics(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Ukuran mengikuti lebar kartu: 26px tetap terlalu kecil di grid
+            // tablet (kartu sekitar 140px), sedangkan ukuran tetap besar akan
+            // meluber di layar ponsel tiga kolom.
+            final available = constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : 140.0;
+            final fontSize = (available * 0.42).clamp(30.0, 72.0);
+            return Text(
+              productInitials(productName),
+              style: GoogleFonts.spaceMono(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0,
+                height: 1,
+                color: Colors.white70,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Status shift: OPEN/CLOSED beserta durasi berjalan.
+///
 /// Tapping navigates to the close-shift screen (Rekap & Tutup Shift).
 class _ShiftStatusBadge extends ConsumerWidget {
   final bool compact;

@@ -24,6 +24,17 @@ class AppColors {
   // Varian yang sama untuk latar gelap (panel cart). warning di atas posCartBg
   // hanya 2,4:1; warna ini 8,8:1.
   static const warningOnDark = Color(0xFFFFB84D);
+  // Nominal di atas kartu gelap POS. success hanya 3,8:1 di posCardBg; warna
+  // ini 7,9:1.
+  static const successOnDark = Color(0xFF4ADE80);
+  // danger hanya 4,4:1 di posCardBg; warna ini 5,4:1.
+  static const dangerOnDark = Color(0xFFFF7A66);
+  // Latar SnackBar hijau berteks putih. success hanya 3,7:1 dengan putih;
+  // warna ini 5,4:1.
+  static const successDeep = Color(0xFF1E7A38);
+  // Latar SnackBar merah berteks putih. danger hanya 3,1:1 dengan putih;
+  // warna ini 6,5:1.
+  static const dangerDeep = Color(0xFFB3261E);
   static const textPrimary = Color(0xFF1A1A2E);
   static const textSecondary = Color(0xFF6B7280);
   static const border = Color(0xFFE5E7EB);
@@ -61,7 +72,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.border),
@@ -82,7 +96,9 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
     );
