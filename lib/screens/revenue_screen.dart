@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../core/date_picker_theme.dart';
 import '../core/theme.dart';
 import '../models/branch.dart';
 import '../models/revenue.dart';
 import '../providers/auth_provider.dart';
 import '../providers/revenue_provider.dart';
+import 'widgets/filter_chip.dart';
 
 class RevenueScreen extends ConsumerStatefulWidget {
   const RevenueScreen({super.key});
@@ -26,13 +28,55 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     });
   }
 
+  /// Memilih satu tanggal. Backend sudah memperlakukan start == end sebagai
+  /// satu hari: grafik dipecah per jam dan seluruh transaksi hari itu dikirim.
+  Future<void> _pickSingleDay() async {
+    final state = ref.read(revenueProvider);
+    final now = DateTime.now();
+    final lastDate = DateTime(now.year, now.month, now.day);
+    final initial = state.from.isAfter(lastDate) ? lastDate : state.from;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2024),
+      lastDate: lastDate,
+      helpText: 'Pilih satu tanggal',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+      fieldLabelText: 'Tanggal',
+      fieldHintText: 'hh/bb/tttt',
+      errorFormatText: 'Format tanggal tidak dikenali',
+      errorInvalidText: 'Tanggal di luar rentang yang tersedia',
+      builder: (ctx, child) =>
+          Theme(data: AppDatePickerTheme.dark(Theme.of(ctx)), child: child!),
+    );
+    if (picked != null) {
+      await ref.read(revenueProvider.notifier).setRange(picked, picked);
+    }
+  }
+
   Future<void> _pickCustomRange() async {
     final state = ref.read(revenueProvider);
+    final now = DateTime.now();
     final range = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2024),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      lastDate: DateTime(now.year, now.month, now.day),
       initialDateRange: DateTimeRange(start: state.from, end: state.to),
+      helpText: 'Pilih rentang tanggal',
+      cancelText: 'Batal',
+      saveText: 'Terapkan',
+      confirmText: 'Terapkan',
+      fieldStartLabelText: 'Dari',
+      fieldEndLabelText: 'Sampai',
+      fieldStartHintText: 'hh/bb/tttt',
+      fieldEndHintText: 'hh/bb/tttt',
+      errorFormatText: 'Format tanggal tidak dikenali',
+      errorInvalidText: 'Tanggal di luar rentang yang tersedia',
+      errorInvalidRangeText: 'Tanggal akhir lebih awal dari tanggal mulai',
+      builder: (ctx, child) =>
+          Theme(data: AppDatePickerTheme.dark(Theme.of(ctx)), child: child!),
     );
     if (range != null) {
       await ref.read(revenueProvider.notifier).setRange(range.start, range.end);
@@ -41,9 +85,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
 
   void _setToday() {
     final now = DateTime.now();
-    ref
-        .read(revenueProvider.notifier)
-        .setRange(now, now);
+    ref.read(revenueProvider.notifier).setRange(now, now);
   }
 
   void _setLast7Days() {
@@ -60,13 +102,38 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         .setRange(DateTime(now.year, now.month, 1), now);
   }
 
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// Menentukan pil rentang mana yang sedang aktif. Tanpa ini kasir tidak punya
+  /// penanda bahwa filter "Hari Ini" masih menyala setelah memilih Custom.
+  String _activePreset(RevenueState state) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (_sameDay(state.from, today) && _sameDay(state.to, today)) {
+      return 'today';
+    }
+    if (_sameDay(state.from, today.subtract(const Duration(days: 6))) &&
+        _sameDay(state.to, today)) {
+      return '7d';
+    }
+    if (_sameDay(state.from, DateTime(now.year, now.month, 1)) &&
+        _sameDay(state.to, today)) {
+      return 'month';
+    }
+    if (_sameDay(state.from, state.to)) {
+      return 'day';
+    }
+    return 'range';
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(revenueProvider);
     final auth = ref.watch(authProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: AppColors.posBg,
       body: SafeArea(
         child: Column(
           children: [
@@ -74,11 +141,13 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             Expanded(
               child: state.isLoading
                   ? const Center(
-                      child: CircularProgressIndicator(color: AppColors.primary),
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
                     )
                   : state.error != null
-                      ? _buildError(state)
-                      : _buildBody(state),
+                  ? _buildError(state)
+                  : _buildBody(state),
             ),
           ],
         ),
@@ -94,6 +163,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           : _fallbackBranch(auth),
     );
     final showSwitcher = auth.isGlobalAccess && state.branches.isNotEmpty;
+    final preset = _activePreset(state);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
@@ -124,18 +194,23 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                         child: DropdownButton<String>(
                           value: selectedBranch.id,
                           dropdownColor: AppColors.posCardBg,
-                          icon: const Icon(Icons.expand_more,
-                              color: AppColors.reserve, size: 18),
+                          icon: const Icon(
+                            Icons.expand_more,
+                            color: AppColors.reserve,
+                            size: 18,
+                          ),
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppColors.reserve,
                             fontWeight: FontWeight.w600,
                           ),
                           items: state.branches
-                              .map((b) => DropdownMenuItem(
-                                    value: b.id,
-                                    child: Text(b.name),
-                                  ))
+                              .map(
+                                (b) => DropdownMenuItem(
+                                  value: b.id,
+                                  child: Text(b.name),
+                                ),
+                              )
                               .toList(),
                           onChanged: (value) {
                             if (value != null) {
@@ -169,10 +244,36 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _filterChip('Hari Ini', _setToday),
-              _filterChip('7 Hari', _setLast7Days),
-              _filterChip('Bulan Ini', _setThisMonth),
-              _filterChip('Custom', _pickCustomRange),
+              AppFilterChip(
+                label: 'Hari Ini',
+                onTap: _setToday,
+                active: preset == 'today',
+                dark: true,
+              ),
+              AppFilterChip(
+                label: '7 Hari',
+                onTap: _setLast7Days,
+                active: preset == '7d',
+                dark: true,
+              ),
+              AppFilterChip(
+                label: 'Bulan Ini',
+                onTap: _setThisMonth,
+                active: preset == 'month',
+                dark: true,
+              ),
+              AppFilterChip(
+                label: 'Tanggal',
+                onTap: _pickSingleDay,
+                active: preset == 'day',
+                dark: true,
+              ),
+              AppFilterChip(
+                label: 'Rentang',
+                onTap: _pickCustomRange,
+                active: preset == 'range',
+                dark: true,
+              ),
             ],
           ),
         ],
@@ -184,28 +285,6 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     return BranchOption(
       id: auth.branchId ?? '',
       name: auth.branchName ?? 'Cabang',
-    );
-  }
-
-  Widget _filterChip(String label, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: AppColors.posBg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.posDivider),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Colors.white70,
-          ),
-        ),
-      ),
     );
   }
 
@@ -229,7 +308,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             const SizedBox(height: 8),
             Text(
               state.error!,
-              style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+              style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
@@ -252,14 +331,30 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     }
     final s = data.summary;
     final f = _formatter;
+    final singleDay = _sameDay(state.from, state.to);
+    final startLabel = DateFormat('dd MMM yyyy', 'id').format(state.from);
+    final periodLabel = singleDay
+        ? startLabel
+        : '$startLabel – ${DateFormat('dd MMM yyyy', 'id').format(state.to)}';
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          '${DateFormat('dd MMM yyyy', 'id').format(state.from)}'
-          '${state.from != state.to ? ' – ${DateFormat('dd MMM yyyy', 'id').format(state.to)}' : ''}',
-          style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
+        Row(
+          children: [
+            const Icon(Icons.event, size: 14, color: Colors.white54),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Data $periodLabel',
+                style: GoogleFonts.inter(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         Row(
@@ -268,7 +363,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
               child: _metricCard(
                 'Omzet Neto',
                 'Rp ${f.format(s.netRevenue)}',
-                AppColors.success,
+                AppColors.successOnDark,
               ),
             ),
             const SizedBox(width: 10),
@@ -276,7 +371,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
               child: _metricCard(
                 'Pengeluaran',
                 'Rp ${f.format(s.totalExpense)}',
-                AppColors.danger,
+                AppColors.dangerOnDark,
               ),
             ),
           ],
@@ -300,9 +395,20 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           ],
         ),
         const SizedBox(height: 18),
-        _sectionTitle('Grafik Harian'),
+        _sectionTitle(singleDay ? 'Grafik Per Jam' : 'Grafik Harian'),
         const SizedBox(height: 8),
         _buildChart(data),
+        if (!singleDay) ...[
+          const SizedBox(height: 18),
+          _sectionTitle('Rincian Per Hari'),
+          const SizedBox(height: 4),
+          Text(
+            'Omzet bruto tiap tanggal. Fee dan laba hanya tersedia untuk total periode.',
+            style: GoogleFonts.inter(color: Colors.white54, fontSize: 10),
+          ),
+          const SizedBox(height: 8),
+          _buildDailyBreakdown(data),
+        ],
         const SizedBox(height: 18),
         _sectionTitle('Metode Pembayaran'),
         const SizedBox(height: 8),
@@ -338,7 +444,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           const SizedBox(height: 18),
           _sectionTitle('Top Produk'),
           const SizedBox(height: 8),
-          ...data.topProducts.take(5).map(
+          ...data.topProducts
+              .take(5)
+              .map(
                 (p) => _rowCard(
                   p.name,
                   '${p.qty}x • Rp ${f.format(p.revenue)}',
@@ -347,6 +455,96 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
               ),
         ],
         const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  String _dayLabel(RevenueChartPoint p) {
+    final parsed = p.date != null ? DateTime.tryParse(p.date!) : null;
+    if (parsed == null) return p.name;
+    return DateFormat('EEE, dd MMM', 'id').format(parsed);
+  }
+
+  /// Rincian omzet bruto per tanggal, diambil dari chartData. Endpoint hanya
+  /// memecah omzet bruto per hari; fee, laba, dan jumlah order tetap total
+  /// periode, jadi angka itu tidak ditampilkan per baris agar tidak menebak.
+  Widget _buildDailyBreakdown(RevenueData data) {
+    final points = data.chartData;
+    if (points.isEmpty) return _emptyText('Belum ada data harian.');
+
+    final active = points.where((p) => p.value > 0).toList();
+    if (active.isEmpty) {
+      return _emptyText('Tidak ada transaksi pada rentang ini.');
+    }
+
+    final f = _formatter;
+    final maxValue = active
+        .map((p) => p.value)
+        .fold<int>(0, (a, b) => b > a ? b : a);
+    final emptyDays = points.length - active.length;
+
+    return Column(
+      children: [
+        ...active.map((p) {
+          final ratio = maxValue == 0 ? 0.0 : p.value / maxValue;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.posCartBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.posDivider),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _dayLabel(p),
+                        style: GoogleFonts.inter(
+                          color: Colors.white70,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: ratio,
+                          minHeight: 3,
+                          backgroundColor: AppColors.posBg,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppColors.reserve,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'Rp ${f.format(p.value)}',
+                  style: GoogleFonts.spaceMono(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+        if (emptyDays > 0)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '$emptyDays hari tanpa transaksi tidak ditampilkan.',
+              style: GoogleFonts.inter(color: Colors.white54, fontSize: 10),
+            ),
+          ),
       ],
     );
   }
@@ -360,8 +558,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       height: 150,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.posCardBg,
+        color: AppColors.posCartBg,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.posDivider),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -375,19 +574,28 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Container(
-                    width: 18,
-                    height: (ratio * 95).clamp(2, 95).toDouble(),
+                    width: 14,
+                    height: 95,
+                    alignment: Alignment.bottomCenter,
                     decoration: BoxDecoration(
-                      color: AppColors.reserve,
-                      borderRadius: BorderRadius.circular(4),
+                      color: AppColors.posBg,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Container(
+                      width: 14,
+                      height: (ratio * 91).clamp(3, 91).toDouble(),
+                      decoration: BoxDecoration(
+                        color: AppColors.reserve.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     p.name,
                     style: GoogleFonts.spaceMono(
-                      fontSize: 8,
-                      color: Colors.white38,
+                      fontSize: 9,
+                      color: Colors.white54,
                     ),
                   ),
                 ],
@@ -409,8 +617,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       width: wide ? double.infinity : null,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.posCardBg,
+        color: AppColors.posCartBg,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.posDivider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,7 +650,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.posBg,
+        color: AppColors.posCartBg,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.posDivider),
       ),
@@ -461,17 +670,18 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.posCardBg,
+        color: AppColors.posCartBg,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.posDivider),
       ),
       child: Row(
         children: [
           Container(
-            width: 6,
-            height: 28,
+            width: 4,
+            height: 26,
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(width: 10),
@@ -491,7 +701,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   Text(
                     subtitle,
                     style: GoogleFonts.inter(
-                      color: Colors.white38,
+                      color: Colors.white54,
                       fontSize: 10,
                     ),
                   ),
@@ -518,12 +728,13 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.posCardBg,
+        color: AppColors.posCartBg,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.posDivider),
       ),
       child: Text(
         text,
-        style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+        style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
       ),
     );
   }
