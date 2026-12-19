@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/branch_time.dart';
 import '../models/branch.dart';
 import '../models/revenue.dart';
 import '../providers/auth_provider.dart';
@@ -11,6 +12,10 @@ final revenueProvider =
 class RevenueState {
   final DateTime from;
   final DateTime to;
+
+  /// Tanggal bisnis "hari ini" di zona waktu cabang terpilih. Preset tanggal
+  /// dan batas date picker memakai ini, bukan tanggal perangkat.
+  final DateTime today;
   final String? selectedBranchId;
   final List<BranchOption> branches;
   final RevenueData? data;
@@ -20,6 +25,7 @@ class RevenueState {
   const RevenueState({
     required this.from,
     required this.to,
+    required this.today,
     this.selectedBranchId,
     this.branches = const [],
     this.data,
@@ -30,12 +36,13 @@ class RevenueState {
   factory RevenueState.initial() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    return RevenueState(from: today, to: today);
+    return RevenueState(from: today, to: today, today: today);
   }
 
   RevenueState copyWith({
     DateTime? from,
     DateTime? to,
+    DateTime? today,
     String? selectedBranchId,
     List<BranchOption>? branches,
     RevenueData? data,
@@ -46,6 +53,7 @@ class RevenueState {
     return RevenueState(
       from: from ?? this.from,
       to: to ?? this.to,
+      today: today ?? this.today,
       selectedBranchId: selectedBranchId ?? this.selectedBranchId,
       branches: branches ?? this.branches,
       data: clearData ? null : (data ?? this.data),
@@ -59,21 +67,19 @@ class RevenueNotifier extends Notifier<RevenueState> {
   @override
   RevenueState build() => RevenueState.initial();
 
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   Future<void> fetch() async {
     final auth = ref.read(authProvider);
     final branchId = auth.isGlobalAccess
         ? (state.selectedBranchId ?? auth.branchId)
         : auth.branchId;
 
-    state = state.copyWith(
-      selectedBranchId: branchId,
-      isLoading: true,
-      error: null,
-    );
-
-    // Daftar cabang hanya relevan untuk user global. Kegagalan memuat daftar
-    // tidak boleh memblokir layar; dropdown cukup disembunyikan.
-    if (auth.isGlobalAccess && state.branches.isEmpty) {
+    // Daftar cabang diperlukan untuk timezone + tanggal bisnis cabang, jadi
+    // dimuat juga untuk user non-global (isinya hanya cabangnya sendiri).
+    // Kegagalan memuat tidak boleh memblokir layar.
+    if (state.branches.isEmpty) {
       try {
         final branches = await ref.read(branchServiceProvider).getBranches();
         state = state.copyWith(branches: branches);
@@ -81,6 +87,34 @@ class RevenueNotifier extends Notifier<RevenueState> {
         // biarkan daftar kosong
       }
     }
+
+    BranchOption? branch;
+    for (final b in state.branches) {
+      if (b.id == branchId) {
+        branch = b;
+        break;
+      }
+    }
+    final tz = branch?.timezone ?? auth.branchTimezone;
+    final today = branch?.todayDate ?? branchToday(tz);
+
+    // Kalau rentang yang aktif adalah "hari ini" (versi cabang/perangkat
+    // sebelumnya), ikutkan ke tanggal bisnis cabang yang baru.
+    var from = state.from;
+    var to = state.to;
+    if (_sameDay(from, state.today) && _sameDay(to, state.today)) {
+      from = today;
+      to = today;
+    }
+
+    state = state.copyWith(
+      today: today,
+      from: from,
+      to: to,
+      selectedBranchId: branchId,
+      isLoading: true,
+      error: null,
+    );
 
     if (branchId == null || branchId.isEmpty) {
       state = state.copyWith(

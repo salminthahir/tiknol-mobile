@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 import 'package:intl/intl.dart';
 import '../core/api_client.dart';
+import '../core/branch_time.dart';
 import '../models/payment_status.dart';
 import '../providers/auth_provider.dart';
 import '../services/order_service.dart';
@@ -240,7 +241,9 @@ class HistoryNotifier extends Notifier<HistoryState> {
   Future<List<String>> _fetchPendingTodayIds() async {
     final auth = ref.read(authProvider);
     final api = ref.read(apiClientProvider);
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    // Tanggal bisnis cabang, bukan tanggal perangkat.
+    final tz = ref.read(authProvider).branchTimezone;
+    final today = DateFormat('yyyy-MM-dd').format(branchToday(tz));
     final branchId = auth.branchId ?? '';
     final params = <String, String>{
       if (branchId.isNotEmpty) 'branchId': branchId,

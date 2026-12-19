@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
+import '../core/branch_time.dart';
 import '../core/theme.dart';
 import '../core/date_picker_theme.dart';
 import '../core/status_feedback.dart';
 import '../models/payment_status.dart';
+import '../providers/auth_provider.dart';
 import '../providers/history_provider.dart';
 import 'widgets/filter_chip.dart';
 import 'widgets/order_detail_panel.dart';
@@ -214,8 +216,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   // FILTERS — Pill-shaped, minimal
   // ═══════════════════════════════════════════════
   Widget _buildFilters(HistoryState history) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    // Tanggal bisnis cabang, bukan tanggal perangkat.
+    final today = branchToday(ref.read(authProvider).branchTimezone);
     // Urutan dan rentangnya disamakan dengan pil tanggal Revenue supaya
     // kasir tidak perlu menghafal dua susunan berbeda. "7 Hari" dihitung
     // inklusif (hari ini + 6 hari ke belakang), bukan 8 hari seperti versi lama.
@@ -234,7 +236,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
       _DatePreset(
         label: 'Bulan Ini',
-        from: DateTime(now.year, now.month, 1),
+        from: DateTime(today.year, today.month, 1),
         to: today,
       ),
     ];
@@ -386,7 +388,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
 
     final formatter = NumberFormat('#,###', 'id');
-    final timeFmt = DateFormat('HH:mm');
+    // Jam transaksi ditampilkan dalam zona waktu cabang, bukan perangkat.
+    final branchTz = ref.read(authProvider).branchTimezone;
 
     return ListView.builder(
       controller: _scrollController,
@@ -414,7 +417,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         final customer = order['customerName'] ?? 'Customer';
         final createdAtRaw = order['createdAt']?.toString();
         final createdAt = createdAtRaw != null
-            ? DateTime.tryParse(createdAtRaw)?.toLocal()
+            ? DateTime.tryParse(createdAtRaw)
             : null;
         final isSelected = _selectedOrderId == id;
 
@@ -462,7 +465,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ),
                           child: Text(
                             createdAt != null
-                                ? timeFmt.format(createdAt)
+                                ? formatInBranchTz(createdAt, branchTz, 'HH:mm')
                                 : '--:--',
                             style: GoogleFonts.inter(
                               fontSize: 11,
@@ -797,9 +800,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   // DATE RANGE PICKER
   // ═══════════════════════════════════════════════
   Future<void> _showDateRangePicker() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final firstDate = DateTime(now.year - 1, now.month, now.day);
+    final today = branchToday(ref.read(authProvider).branchTimezone);
+    final firstDate = DateTime(today.year - 1, today.month, today.day);
     final state = ref.read(historyProvider);
 
     // Rentang tersimpan bisa jatuh di luar batas picker setelah beberapa bulan,

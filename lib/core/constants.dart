@@ -44,6 +44,7 @@ class Constants {
   static const String branchIdKey = 'branch_id';
   static const String branchNameKey = 'branch_name';
   static const String branchCodeKey = 'branch_code';
+  static const String branchTimezoneKey = 'branch_timezone';
   static const String isGlobalAccessKey = 'is_global_access';
 
   // App version — override at build time with: --dart-define=APP_VERSION=1.0.0+2

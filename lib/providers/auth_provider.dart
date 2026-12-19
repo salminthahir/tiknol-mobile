@@ -11,6 +11,7 @@ class AuthState {
   final String? branchId;
   final String? branchName;
   final String? branchCode;
+  final String? branchTimezone;
   final bool isGlobalAccess;
   final String? error;
 
@@ -23,6 +24,7 @@ class AuthState {
     this.branchId,
     this.branchName,
     this.branchCode,
+    this.branchTimezone,
     this.isGlobalAccess = false,
     this.error,
   });
@@ -36,6 +38,7 @@ class AuthState {
     String? branchId,
     String? branchName,
     String? branchCode,
+    String? branchTimezone,
     bool? isGlobalAccess,
     String? error,
   }) {
@@ -48,6 +51,7 @@ class AuthState {
       branchId: branchId ?? this.branchId,
       branchName: branchName ?? this.branchName,
       branchCode: branchCode ?? this.branchCode,
+      branchTimezone: branchTimezone ?? this.branchTimezone,
       isGlobalAccess: isGlobalAccess ?? this.isGlobalAccess,
       error: error,
     );
@@ -79,6 +83,7 @@ class AuthNotifier extends Notifier<AuthState> {
       branchId: saved['branchId'],
       branchName: saved['branchName'],
       branchCode: saved['branchCode'],
+      branchTimezone: saved['branchTimezone'] ?? 'Asia/Jakarta',
       isGlobalAccess: saved['isGlobalAccess'] == 'true',
     );
   }
@@ -98,6 +103,7 @@ class AuthNotifier extends Notifier<AuthState> {
         branchId: user['branchId'],
         branchName: user['branchName'],
         branchCode: user['branchCode'],
+        branchTimezone: user['branchTimezone'] ?? 'Asia/Jakarta',
         isGlobalAccess: user['isGlobalAccess'] == true,
       );
       return true;

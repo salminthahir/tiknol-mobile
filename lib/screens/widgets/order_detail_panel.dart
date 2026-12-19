@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
+import '../../core/branch_time.dart';
 import '../../core/pricing.dart';
 import '../../core/status_feedback.dart';
 import '../../core/theme.dart';
@@ -11,6 +12,7 @@ import '../../models/cart_item.dart';
 import '../../models/payment_status.dart';
 import '../../models/product.dart';
 import '../../providers/active_qris_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/history_provider.dart';
 import '../../services/order_service.dart';
 import '../../services/pending_payment_service.dart';
@@ -144,8 +146,11 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
     final cashier = widget.order['cashierName']?.toString();
     final orderType = widget.order['orderType']?.toString() ?? 'DINE_IN';
     final createdRaw = widget.order['createdAt']?.toString();
-    final createdAt = createdRaw != null
-        ? DateTime.tryParse(createdRaw)?.toLocal()
+    final parsedCreatedAt =
+        createdRaw != null ? DateTime.tryParse(createdRaw) : null;
+    // Tampilkan waktu transaksi dalam zona waktu cabang, bukan perangkat.
+    final createdAt = parsedCreatedAt != null
+        ? toBranchTime(parsedCreatedAt, ref.read(authProvider).branchTimezone)
         : null;
     final items = _parseItems(widget.order['items']);
     final voucher = widget.order['voucher'] as Map<String, dynamic>?;

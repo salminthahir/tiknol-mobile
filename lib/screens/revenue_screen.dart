@@ -32,8 +32,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   /// satu hari: grafik dipecah per jam dan seluruh transaksi hari itu dikirim.
   Future<void> _pickSingleDay() async {
     final state = ref.read(revenueProvider);
-    final now = DateTime.now();
-    final lastDate = DateTime(now.year, now.month, now.day);
+    // Tanggal bisnis cabang, bukan tanggal perangkat.
+    final lastDate = state.today;
     final initial = state.from.isAfter(lastDate) ? lastDate : state.from;
 
     final picked = await showDatePicker(
@@ -58,11 +58,10 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
 
   Future<void> _pickCustomRange() async {
     final state = ref.read(revenueProvider);
-    final now = DateTime.now();
     final range = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2024),
-      lastDate: DateTime(now.year, now.month, now.day),
+      lastDate: state.today,
       initialDateRange: DateTimeRange(start: state.from, end: state.to),
       helpText: 'Pilih rentang tanggal',
       cancelText: 'Batal',
@@ -84,22 +83,22 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   }
 
   void _setToday() {
-    final now = DateTime.now();
-    ref.read(revenueProvider.notifier).setRange(now, now);
+    final today = ref.read(revenueProvider).today;
+    ref.read(revenueProvider.notifier).setRange(today, today);
   }
 
   void _setLast7Days() {
-    final now = DateTime.now();
+    final today = ref.read(revenueProvider).today;
     ref
         .read(revenueProvider.notifier)
-        .setRange(now.subtract(const Duration(days: 6)), now);
+        .setRange(today.subtract(const Duration(days: 6)), today);
   }
 
   void _setThisMonth() {
-    final now = DateTime.now();
+    final today = ref.read(revenueProvider).today;
     ref
         .read(revenueProvider.notifier)
-        .setRange(DateTime(now.year, now.month, 1), now);
+        .setRange(DateTime(today.year, today.month, 1), today);
   }
 
   bool _sameDay(DateTime a, DateTime b) =>
@@ -108,8 +107,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   /// Menentukan pil rentang mana yang sedang aktif. Tanpa ini kasir tidak punya
   /// penanda bahwa filter "Hari Ini" masih menyala setelah memilih Custom.
   String _activePreset(RevenueState state) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = state.today;
     if (_sameDay(state.from, today) && _sameDay(state.to, today)) {
       return 'today';
     }
@@ -117,7 +115,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         _sameDay(state.to, today)) {
       return '7d';
     }
-    if (_sameDay(state.from, DateTime(now.year, now.month, 1)) &&
+    if (_sameDay(state.from, DateTime(today.year, today.month, 1)) &&
         _sameDay(state.to, today)) {
       return 'month';
     }
