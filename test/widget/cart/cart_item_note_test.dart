@@ -60,6 +60,11 @@ void main() {
 
     expect(find.text('Tambah catatan'), findsOneWidget);
 
+    final noteButton = tester.getSize(
+      find.widgetWithText(InkWell, 'Tambah catatan'),
+    );
+    expect(noteButton.height, greaterThanOrEqualTo(44));
+
     await tester.tap(find.text('Tambah catatan'));
     await tester.pumpAndSettle();
 

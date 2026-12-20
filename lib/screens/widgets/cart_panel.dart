@@ -2453,35 +2453,61 @@ class _CartItemTile extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                GestureDetector(
-                  onTap: () => _editNote(context, ref),
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 3, bottom: 1),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          item.note == null
-                              ? Icons.edit_note
-                              : Icons.edit_outlined,
-                          size: 12,
-                          color: Colors.white70,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          item.note == null ? 'Tambah catatan' : 'Ubah catatan',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w600,
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: Material(
+                    color: AppColors.posBg,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _editNote(context, ref),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: item.note != null
+                                ? AppColors.reserve.withValues(alpha: 0.6)
+                                : AppColors.posDivider,
                           ),
                         ),
-                      ],
+                        child: Row(
+                          children: [
+                            Icon(
+                              item.note == null
+                                  ? Icons.edit_note
+                                  : Icons.edit_outlined,
+                              size: 18,
+                              color: item.note == null
+                                  ? Colors.white70
+                                  : AppColors.warningOnDark,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                item.note == null
+                                    ? 'Tambah catatan'
+                                    : 'Ubah catatan',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: item.note == null
+                                      ? Colors.white70
+                                      : Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text('Rp ${formatter.format(item.subtotal)}',
                     style: const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: 13, color: Colors.white70)),

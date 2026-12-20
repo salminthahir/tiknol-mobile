@@ -228,7 +228,7 @@ class _TemplateChip extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
