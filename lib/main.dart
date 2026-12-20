@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
 import 'services/kitchen_config_service.dart';
+import 'services/note_template_service.dart';
 import 'services/qris_config_service.dart';
 import 'services/receipt_config_service.dart';
 import 'services/server_config_service.dart';
@@ -20,6 +21,8 @@ void main() async {
   await QrisConfigService.load();
   // Mode cetak struk perangkat dibaca provider POS setelah transaksi.
   await ReceiptConfigService.load();
+  // Memori template catatan perangkat dibaca dialog catatan item.
+  await NoteTemplateService.load();
 
   runApp(const ProviderScope(child: TiknolPosApp()));
 }
