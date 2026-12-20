@@ -118,6 +118,9 @@ class ReceiptGenerator {
       final itemTotal = qty * price;
 
       bytes += generator.text(name, styles: PosStyles(align: PosAlign.left, bold: template.bold));
+      if (item.note != null && item.note!.isNotEmpty) {
+        bytes += generator.text('  Catatan: ${item.note}', styles: PosStyles(align: PosAlign.left, bold: template.bold));
+      }
 
       if (template.itemFormat == ReceiptItemFormat.qtyXpriceTotal) {
         bytes += generator.row([
@@ -217,6 +220,31 @@ class ReceiptGenerator {
 
     String lineDash() => '-' * width;
 
+    List<String> wrapText(String text, int maxWidth) {
+      final lines = <String>[];
+      var current = '';
+      for (final word in text.split(' ')) {
+        if (word.isEmpty) continue;
+        final candidate = current.isEmpty ? word : '$current $word';
+        if (candidate.length <= maxWidth) {
+          current = candidate;
+          continue;
+        }
+        if (current.isNotEmpty) {
+          lines.add(current);
+          current = '';
+        }
+        var rest = word;
+        while (rest.length > maxWidth) {
+          lines.add(rest.substring(0, maxWidth));
+          rest = rest.substring(maxWidth);
+        }
+        current = rest;
+      }
+      if (current.isNotEmpty) lines.add(current);
+      return lines;
+    }
+
     String justifyText(String left, String right) {
       final space = width - left.length - right.length;
       if (space <= 0) return '$left $right';
@@ -254,6 +282,11 @@ class ReceiptGenerator {
       final price = unitPrices?[item.key] ?? item.unitPrice;
       final itemTotal = qty * price;
       buf.writeln(name);
+      if (item.note != null && item.note!.isNotEmpty) {
+        for (final line in wrapText('Catatan: ${item.note}', width - 2)) {
+          buf.writeln('  $line');
+        }
+      }
       if (template.itemFormat == ReceiptItemFormat.qtyXpriceTotal) {
         buf.writeln(justifyText('  ${qty}x ${formatter.format(price)}', formatter.format(itemTotal)));
       } else {

@@ -30,8 +30,18 @@ class CartNotifier extends Notifier<List<CartItem>> {
   /// [maxQty] = stok tersedia saat ini (persisted - in-cart lainnya).
   /// Jika qty di cart sudah mencapai [maxQty], penambahan diabaikan (return false).
   /// Return true jika berhasil ditambah.
-  bool addItem(Product product, {String? temp, String? size, int maxQty = 9999}) {
-    final key = '${product.id}_${temp ?? ''}_${size ?? ''}';
+  bool addItem(
+    Product product, {
+    String? temp,
+    String? size,
+    String? note,
+    int maxQty = 9999,
+  }) {
+    final normalizedNote = CartItem.normalizeNote(note);
+    final baseKey = '${product.id}_${temp ?? ''}_${size ?? ''}';
+    final key = normalizedNote == null
+        ? baseKey
+        : '${baseKey}_$normalizedNote';
     final existingIndex = state.indexWhere((item) => item.key == key);
 
     // Total qty produk ini di cart (semua varian)
@@ -56,10 +66,39 @@ class CartNotifier extends Notifier<List<CartItem>> {
           qty: 1,
           selectedTemp: temp,
           selectedSize: size,
+          note: normalizedNote,
         ),
       ];
     }
     return true;
+  }
+
+  /// Ubah catatan satu baris cart. Catatan kosong menghapusnya. Bila hasil
+  /// perubahan punya produk, varian, dan catatan yang sama dengan baris lain,
+  /// qty keduanya digabung supaya key tetap unik.
+  void setNote(String key, String? note) {
+    final index = state.indexWhere((item) => item.key == key);
+    if (index < 0) return;
+
+    final normalizedNote = CartItem.normalizeNote(note);
+    final updated = state[index].copyWith(
+      note: normalizedNote,
+      clearNote: normalizedNote == null,
+    );
+    final next = [...state];
+    final duplicateIndex = next.indexWhere(
+      (item) => item.key == updated.key,
+    );
+
+    if (duplicateIndex >= 0 && duplicateIndex != index) {
+      next[duplicateIndex] = next[duplicateIndex].copyWith(
+        qty: next[duplicateIndex].qty + updated.qty,
+      );
+      next.removeAt(index);
+    } else {
+      next[index] = updated;
+    }
+    state = next;
   }
 
   void removeItem(String key) {

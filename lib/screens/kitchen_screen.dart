@@ -601,6 +601,7 @@ class _CompactOrderCard extends StatelessWidget {
                 // Items — tampilkan SEMUA tanpa batasan
                 ...itemList.map((item) {
                   final custom = (item as Map<String, dynamic>)['custom'] as Map<String, dynamic>?;
+                  final note = item['notes']?.toString().trim();
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 3),
                     child: Row(
@@ -649,6 +650,18 @@ class _CompactOrderCard extends StatelessWidget {
                                       _miniTag(custom['size'].toString()),
                                     ],
                                   ],
+                                ),
+                              ],
+                              if (note != null && note.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Catatan: $note',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.3,
+                                    color: AppColors.warningOnDark,
+                                  ),
                                 ),
                               ],
                             ],

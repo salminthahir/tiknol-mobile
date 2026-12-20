@@ -26,6 +26,7 @@ import '../../services/pending_payment_service.dart';
 import '../../providers/active_qris_provider.dart';
 import '../payment_webview.dart';
 import '../qris_payment_screen.dart';
+import 'item_note_dialog.dart';
 import 'numeric_keypad.dart';
 
 class CartPanel extends ConsumerStatefulWidget {
@@ -146,6 +147,18 @@ class _ConfirmDialogContentState extends State<_ConfirmDialogContent> {
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black87)),
                   ],
                 ),
+                if (item.note != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'Catatan: ${item.note}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.brandInk,
+                      ),
+                    ),
+                  ),
                 if (isFallback)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
@@ -1433,17 +1446,31 @@ class _CartPanelState extends ConsumerState<CartPanel> {
                       children: [
                         ...items.map((item) => Padding(
                           padding: const EdgeInsets.only(bottom: 4),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text('${item.qty}x ${item.product.name}',
-                                    style: const TextStyle(fontSize: 12, color: Colors.white70),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text('${item.qty}x ${item.product.name}',
+                                        style: const TextStyle(fontSize: 12, color: Colors.white70),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
+                                  ),
+                                  Text('Rp ${formatter.format(unitPriceOf(item) * item.qty)}',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                                ],
                               ),
-                              Text('Rp ${formatter.format(unitPriceOf(item) * item.qty)}',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                              if (item.note != null)
+                                Text(
+                                  'Catatan: ${item.note}',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.warningOnDark,
+                                  ),
+                                ),
                             ],
                           ),
                         )),
@@ -2350,6 +2377,16 @@ class _CartItemTile extends ConsumerWidget {
 
   const _CartItemTile({required this.item, this.onRemoveRequest});
 
+  Future<void> _editNote(BuildContext context, WidgetRef ref) async {
+    final result = await ItemNoteDialog.show(
+      context,
+      productName: item.product.name,
+      initialNote: item.note,
+    );
+    if (result == null) return;
+    ref.read(cartProvider.notifier).setNote(item.key, result);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final formatter = NumberFormat('#,###', 'id');
@@ -2392,6 +2429,48 @@ class _CartItemTile extends ConsumerWidget {
                         color: Colors.white70,
                         fontWeight: FontWeight.w600),
                   ),
+                if (item.note != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'Catatan: ${item.note}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.warningOnDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                GestureDetector(
+                  onTap: () => _editNote(context, ref),
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3, bottom: 1),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          item.note == null
+                              ? Icons.edit_note
+                              : Icons.edit_outlined,
+                          size: 12,
+                          color: Colors.white70,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          item.note == null ? 'Tambah catatan' : 'Ubah catatan',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text('Rp ${formatter.format(item.subtotal)}',
                     style: const TextStyle(
@@ -2426,6 +2505,7 @@ class _CartItemTile extends ConsumerWidget {
                           item.product,
                           temp: item.selectedTemp,
                           size: item.selectedSize,
+                          note: item.note,
                           maxQty: persistedStock,
                         ),
               ),

@@ -413,7 +413,9 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
             final lineTotal = qty * price;
             final temp = item['temp']?.toString();
             final size = item['size']?.toString();
-            final notes = item['notes']?.toString();
+            final notesRaw = item['notes']?.toString().trim();
+            final notes =
+                (notesRaw == null || notesRaw.isEmpty) ? null : notesRaw;
             // Order GRAB bisa memakai harga POS untuk item yang harga Grab-nya
             // belum diatur. Tanpa penanda ini, omzet Grab terlihat lebih kecil
             // dari seharusnya tanpa penjelasan.
@@ -469,7 +471,7 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
                             [
                               temp,
                               size,
-                              if (notes != null) 'Note: $notes',
+                              if (notes != null) 'Catatan: $notes',
                             ].nonNulls.join(' · '),
                             style: GoogleFonts.inter(
                               fontSize: 10,
@@ -644,11 +646,15 @@ class _OrderDetailPanelState extends ConsumerState<OrderDetailPanel> {
                 price: _parseNum(raw['price']).toInt(),
                 category: 'OTHER',
               );
+              final noteRaw = raw['notes']?.toString().trim();
               return CartItem(
                 product: product,
                 qty: _parseNum(raw['qty']).toInt(),
-                selectedTemp: custom?['temp']?.toString(),
-                selectedSize: custom?['size']?.toString(),
+                selectedTemp:
+                    custom?['temp']?.toString() ?? raw['temp']?.toString(),
+                selectedSize:
+                    custom?['size']?.toString() ?? raw['size']?.toString(),
+                note: (noteRaw == null || noteRaw.isEmpty) ? null : noteRaw,
               );
             }).toList();
 
