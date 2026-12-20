@@ -2418,89 +2418,105 @@ class _CartItemTile extends ConsumerWidget {
           width: 1.5,
         ),
       ),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.product.name,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 13, color: Colors.white),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-                if (item.selectedTemp != null || item.selectedSize != null)
-                  Text(
-                    [item.selectedTemp, item.selectedSize]
-                        .where((e) => e != null)
-                        .join(' - '),
-                    style: const TextStyle(
-                        fontSize: 10,
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w600),
-                  ),
-                if (item.note != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      'Catatan: ${item.note}',
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.product.name,
                       style: const TextStyle(
-                        fontSize: 10,
-                        color: AppColors.warningOnDark,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: Colors.white,
                       ),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text('Rp ${formatter.format(item.subtotal)}',
+                    if (item.selectedTemp != null || item.selectedSize != null)
+                      Text(
+                        [item.selectedTemp, item.selectedSize]
+                            .where((e) => e != null)
+                            .join(' - '),
                         style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 13, color: Colors.white70)),
-                    const Spacer(),
-                    _NoteButton(
-                      hasNote: item.note != null,
-                      onTap: () => _editNote(context, ref),
+                          fontSize: 10,
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    if (item.note != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Catatan: ${item.note}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppColors.warningOnDark,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Rp ${formatter.format(item.subtotal)}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: Colors.white70,
+                      ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          Row(
-            children: [
-              _QtyButton(
-                icon: Icons.remove,
-                onTap: () {
-                  if (item.qty <= 1 && onRemoveRequest != null) {
-                    onRemoveRequest!(item);
-                  } else {
-                    ref.read(cartProvider.notifier).removeItem(item.key);
-                  }
-                },
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text('${item.qty}',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 14, color: Colors.white)),
-              ),
-              _QtyButton(
-                icon: Icons.add,
-                disabled: addDisabled,
-                onTap: addDisabled
-                    ? null
-                    : () => ref.read(cartProvider.notifier).addItem(
-                          item.product,
-                          temp: item.selectedTemp,
-                          size: item.selectedSize,
-                          note: item.note,
-                          maxQty: persistedStock,
-                        ),
+              Row(
+                children: [
+                  _QtyButton(
+                    icon: Icons.remove,
+                    onTap: () {
+                      if (item.qty <= 1 && onRemoveRequest != null) {
+                        onRemoveRequest!(item);
+                      } else {
+                        ref.read(cartProvider.notifier).removeItem(item.key);
+                      }
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      '${item.qty}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  _QtyButton(
+                    icon: Icons.add,
+                    disabled: addDisabled,
+                    onTap: addDisabled
+                        ? null
+                        : () => ref.read(cartProvider.notifier).addItem(
+                              item.product,
+                              temp: item.selectedTemp,
+                              size: item.selectedSize,
+                              note: item.note,
+                              maxQty: persistedStock,
+                            ),
+                  ),
+                ],
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          _NoteButton(
+            hasNote: item.note != null,
+            onTap: () => _editNote(context, ref),
           ),
         ],
       ),
@@ -2515,28 +2531,44 @@ class _NoteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = hasNote ? 'Ubah catatan' : 'Tambah catatan';
-    return Tooltip(
-      message: label,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: AppColors.posBg,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: hasNote
-                  ? AppColors.reserve.withValues(alpha: 0.7)
-                  : AppColors.posDivider,
+    return SizedBox(
+      width: double.infinity,
+      height: 44,
+      child: Material(
+        color: AppColors.posBg,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: hasNote
+                    ? AppColors.reserve.withValues(alpha: 0.6)
+                    : AppColors.posDivider,
+              ),
             ),
-          ),
-          child: Icon(
-            hasNote ? Icons.edit_outlined : Icons.edit_note,
-            size: 16,
-            color: hasNote ? AppColors.warningOnDark : Colors.white70,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  hasNote ? Icons.edit_outlined : Icons.edit_note,
+                  size: 18,
+                  color: hasNote ? AppColors.warningOnDark : Colors.white70,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  hasNote ? 'Ubah catatan' : 'Tambah catatan',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: hasNote ? Colors.white : Colors.white70,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
