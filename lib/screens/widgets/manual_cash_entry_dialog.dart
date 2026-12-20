@@ -261,10 +261,15 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
                 ),
                 filled: true,
                 fillColor: AppColors.posBg,
-                hintText: '0',
+                labelText: 'Nominal',
+                labelStyle: GoogleFonts.inter(
+                  color: Colors.white70,
+                  fontSize: 13,
+                ),
+                hintText: 'Masukkan nominal',
                 hintStyle: GoogleFonts.inter(
                   color: Colors.white54,
-                  fontSize: 18,
+                  fontSize: 16,
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -343,6 +348,7 @@ class _ManualCashEntryDialogState extends ConsumerState<ManualCashEntryDialog> {
               maxLines: 2,
               style: GoogleFonts.inter(color: Colors.white),
               cursorColor: AppColors.reserve,
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: 'Catatan',
                 labelStyle: GoogleFonts.inter(

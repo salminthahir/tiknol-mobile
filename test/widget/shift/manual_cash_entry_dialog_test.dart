@@ -86,6 +86,31 @@ void main() {
     expect(chipLabel.style?.color, AppColors.dangerOnDark);
   });
 
+  testWidgets('kolom nominal berlabel, bukan placeholder 0', (tester) async {
+    await pumpDialog(tester);
+
+    expect(find.text('Nominal'), findsOneWidget);
+
+    final amountField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(amountField.decoration?.hintText, 'Masukkan nominal');
+  });
+
+  testWidgets('simpan aktif tanpa perlu ganti kategori', (tester) async {
+    await pumpDialog(tester);
+
+    ElevatedButton saveButton() => tester.widget<ElevatedButton>(
+          find.widgetWithText(ElevatedButton, 'Simpan'),
+        );
+    expect(saveButton().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField).first, '15000');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'Gas LPG');
+    await tester.pump();
+
+    expect(saveButton().onPressed, isNotNull);
+  });
+
   testWidgets('dialog tidak overflow di layar ponsel', (tester) async {
     await pumpDialog(tester, tablet: false);
 
