@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/pricing.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/note_template_provider.dart';
 import '../../providers/qris_config_provider.dart';
 import '../../providers/receipt_config_provider.dart';
 import '../../providers/shift_provider.dart';
@@ -617,6 +618,9 @@ class _CartPanelState extends ConsumerState<CartPanel> {
         cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
       );
 
+      // Order sukses: catatan item ikut tumbuh jadi template.
+      await ref.read(noteTemplateProvider.notifier).recordFromCart(cart);
+
       // Clear cart
       ref.read(cartProvider.notifier).clear();
       _customerNameController.clear();
@@ -705,6 +709,8 @@ class _CartPanelState extends ConsumerState<CartPanel> {
       await ref.read(stockProvider.notifier).deductForCart(
         cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
       );
+
+      await ref.read(noteTemplateProvider.notifier).recordFromCart(cart);
 
       ref.read(cartProvider.notifier).clear();
       _customerNameController.clear();
@@ -805,6 +811,8 @@ class _CartPanelState extends ConsumerState<CartPanel> {
       await ref.read(stockProvider.notifier).deductForCart(
         cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
       );
+
+      await ref.read(noteTemplateProvider.notifier).recordFromCart(cart);
 
       ref.read(cartProvider.notifier).clear();
       _customerNameController.clear();
@@ -998,6 +1006,8 @@ class _CartPanelState extends ConsumerState<CartPanel> {
         await ref.read(stockProvider.notifier).deductForCart(
           cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
         );
+
+        await ref.read(noteTemplateProvider.notifier).recordFromCart(cart);
 
         ref.read(cartProvider.notifier).clear();
         _customerNameController.clear();
