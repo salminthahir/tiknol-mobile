@@ -5,6 +5,7 @@ import 'core/router.dart';
 import 'core/theme.dart';
 import 'services/kitchen_config_service.dart';
 import 'services/qris_config_service.dart';
+import 'services/receipt_config_service.dart';
 import 'services/server_config_service.dart';
 
 void main() async {
@@ -17,6 +18,8 @@ void main() async {
   await KitchenConfigService.load();
   // Mode QRIS perangkat dibaca provider POS saat checkout.
   await QrisConfigService.load();
+  // Mode cetak struk perangkat dibaca provider POS setelah transaksi.
+  await ReceiptConfigService.load();
 
   runApp(const ProviderScope(child: TiknolPosApp()));
 }

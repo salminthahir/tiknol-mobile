@@ -12,6 +12,7 @@ import '../../core/pricing.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/qris_config_provider.dart';
+import '../../providers/receipt_config_provider.dart';
 import '../../providers/shift_provider.dart';
 import '../../providers/stock_provider.dart';
 import '../../services/order_service.dart';
@@ -1307,8 +1308,11 @@ class _CartPanelState extends ConsumerState<CartPanel> {
             }
           }
 
-          // Auto-print once on dialog open (class-level flag prevents loop)
-          if (!_hasAutoPrinted && printerService.isConnected) {
+          // Auto-print once on dialog open (class-level flag prevents loop).
+          // Mode manual membiarkan struk hanya tercetak lewat tombol.
+          if (!_hasAutoPrinted &&
+              !ref.read(receiptManualProvider) &&
+              printerService.isConnected) {
             _hasAutoPrinted = true;
             WidgetsBinding.instance.addPostFrameCallback((_) => doPrint());
           }

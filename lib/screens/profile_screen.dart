@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kitchen_config_provider.dart';
 import '../providers/qris_config_provider.dart';
+import '../providers/receipt_config_provider.dart';
 import '../services/server_config_service.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -206,6 +207,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     content: Text(value
                         ? 'QRIS statis aktif. Tombol QRIS kini mencatat order manual.'
                         : 'QRIS dinamis aktif. Tombol QRIS membuka QR Duitku.'),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 8),
+
+            _toggleGroup(
+              icon: LucideIcons.printer,
+              label: 'Cetak Struk Manual',
+              subtitle: 'Aktif: struk tidak tercetak otomatis setelah '
+                  'transaksi, cetak lewat tombol Cetak Struk. '
+                  'Nonaktif: struk tercetak otomatis jika printer terhubung.',
+              value: ref.watch(receiptManualProvider),
+              onChanged: (value) async {
+                await ref.read(receiptManualProvider.notifier).setManualMode(value);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(value
+                        ? 'Cetak struk manual aktif. Struk tidak tercetak otomatis.'
+                        : 'Cetak struk otomatis aktif. Struk tercetak setelah transaksi.'),
                     behavior: SnackBarBehavior.floating,
                     duration: const Duration(seconds: 3),
                   ),
