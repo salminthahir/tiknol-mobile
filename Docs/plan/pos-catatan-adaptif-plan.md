@@ -286,4 +286,5 @@ Hasil:
 - Dua penyesuaian saat eksekusi:
   1. Isi dialog dibungkus `SingleChildScrollView` agar chip tidak overflow di jendela pendek.
   2. `recordFromCart` menelan error penulisan `SharedPreferences` supaya memori template tidak pernah menggagalkan transaksi yang sudah sukses.
-- Verifikasi build dan pemasangan APK ke tablet dicatat setelah fase 5 selesai.
+- Build release sukses **65,5 MB** dan terpasang di tablet `25099RP13G` (`192.168.1.59:5555`) pada `lastUpdateTime` **2026-12-20 12:49:57**. Aplikasi berjalan sebagai `ResumedActivity` tanpa `FATAL EXCEPTION`.
+- Catatan: build pertama gagal sementara di Gradle, build ulang berikutnya sukses tanpa perubahan kode.
