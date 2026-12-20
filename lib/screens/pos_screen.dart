@@ -13,6 +13,7 @@ import '../providers/product_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/shift_provider.dart';
 import '../providers/stock_provider.dart';
+import '../providers/pos_stock_config_provider.dart';
 // stockByIdProvider masih dipakai di inventory, stockAvailableByIdProvider dipakai di POS
 import '../models/product.dart';
 import '../services/printer_service.dart';
@@ -796,13 +797,14 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
 
   void _onTap() {
     final disableAnim = MediaQuery.disableAnimationsOf(context);
+    final ignoreStock = ref.read(ignoreStockProvider);
     final maxQty = ref.read(stockByIdProvider(widget.product.id));
     if (widget.product.hasCustomization) {
       _showCustomizationSheet(context, ref);
     } else {
       final added = ref
           .read(cartProvider.notifier)
-          .addItem(widget.product, maxQty: maxQty);
+          .addItem(widget.product, maxQty: ignoreStock ? 9999 : maxQty);
       if (added && !disableAnim) {
         setState(() => _scale = 0.93);
         Future.delayed(const Duration(milliseconds: 80), () {
@@ -815,6 +817,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
   @override
   Widget build(BuildContext context) {
     final qtyInCart = ref.watch(cartProductQtyProvider(widget.product.id));
+    final ignoreStock = ref.watch(ignoreStockProvider);
     final stock = ref.watch(stockAvailableByIdProvider(widget.product.id));
     final isOutOfStock = stock == 0 || !widget.product.isAvailable;
 
@@ -984,7 +987,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                 ],
               ),
               // Stock badge (top-left)
-              if (!isOutOfStock)
+              if (!ignoreStock && !isOutOfStock)
                 Positioned(
                   top: 4,
                   left: 4,
@@ -1257,7 +1260,9 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                     height: 52,
                     child: ElevatedButton(
                       onPressed: () {
-                        final maxQty = ref.read(stockByIdProvider(product.id));
+                        final maxQty = ref.read(ignoreStockProvider)
+                            ? 9999
+                            : ref.read(stockByIdProvider(product.id));
                         ref
                             .read(cartProvider.notifier)
                             .addItem(

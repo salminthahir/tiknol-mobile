@@ -16,6 +16,7 @@ import '../../providers/qris_config_provider.dart';
 import '../../providers/receipt_config_provider.dart';
 import '../../providers/shift_provider.dart';
 import '../../providers/stock_provider.dart';
+import '../../providers/pos_stock_config_provider.dart';
 import '../../services/order_service.dart';
 import '../../services/voucher_service.dart';
 import '../../services/receipt_service.dart';
@@ -570,6 +571,14 @@ class _CartPanelState extends ConsumerState<CartPanel> {
     }
   }
 
+  /// Potong stok lokal setelah order sukses, kecuali mode abaikan stok aktif.
+  Future<void> _deductStock(List<CartItem> cart) async {
+    if (ref.read(ignoreStockProvider)) return;
+    await ref.read(stockProvider.notifier).deductForCart(
+      cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
+    );
+  }
+
   Future<void> _processCashPayment({required int uangDiterima}) async {
     // B8: Double-tap prevention — hard guard
     if (_submitting) return;
@@ -614,9 +623,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
       await ref.read(shiftProvider.notifier).refreshExpectedCash();
 
       // Deduct stok permanen sesuai qty yang terjual
-      await ref.read(stockProvider.notifier).deductForCart(
-        cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
-      );
+      await _deductStock(cart);
 
       // Order sukses: catatan item ikut tumbuh jadi template.
       await ref.read(noteTemplateProvider.notifier).recordFromCart(cart);
@@ -706,9 +713,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
 
       final auth = ref.read(authProvider);
 
-      await ref.read(stockProvider.notifier).deductForCart(
-        cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
-      );
+      await _deductStock(cart);
 
       await ref.read(noteTemplateProvider.notifier).recordFromCart(cart);
 
@@ -808,9 +813,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
           serverLines.where((l) => l.isFallback).length;
 
       // GRAB tidak mempengaruhi kas fisik — tidak perlu refresh expected cash
-      await ref.read(stockProvider.notifier).deductForCart(
-        cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
-      );
+      await _deductStock(cart);
 
       await ref.read(noteTemplateProvider.notifier).recordFromCart(cart);
 
@@ -1003,9 +1006,7 @@ class _CartPanelState extends ConsumerState<CartPanel> {
         final auth = ref.read(authProvider);
 
         // Deduct stok permanen sesuai qty yang terjual
-        await ref.read(stockProvider.notifier).deductForCart(
-          cart.map((item) => (productId: item.product.id, qty: item.qty)).toList(),
-        );
+        await _deductStock(cart);
 
         await ref.read(noteTemplateProvider.notifier).recordFromCart(cart);
 
@@ -2401,8 +2402,10 @@ class _CartItemTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final formatter = NumberFormat('#,###', 'id');
 
-    // Stok persisten produk ini
-    final persistedStock = ref.watch(stockByIdProvider(item.product.id));
+    // Stok persisten produk ini (diabaikan bila mode tanpa stok aktif)
+    final persistedStock = ref.watch(ignoreStockProvider)
+        ? 9999
+        : ref.watch(stockByIdProvider(item.product.id));
     // Total qty produk ini di cart (semua varian)
     final totalInCart = ref.watch(cartProductQtyProvider(item.product.id));
     // Tombol + disabled jika sudah mencapai stok persisten

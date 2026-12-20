@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/stock_service.dart';
 import 'cart_provider.dart';
+import 'pos_stock_config_provider.dart';
 
 // ─── State Notifier ──────────────────────────────────────────────────────────
 
@@ -60,6 +61,7 @@ final stockByIdProvider = Provider.family<int, String>((ref, productId) {
 /// Stok live per-produk = stok persisten MINUS qty yang ada di cart.
 /// Dipakai di badge POS agar stok berkurang secara real-time saat item ditambah ke cart.
 final stockAvailableByIdProvider = Provider.family<int, String>((ref, productId) {
+  if (ref.watch(ignoreStockProvider)) return 9999;
   final persisted = ref.watch(stockByIdProvider(productId));
   final inCart = ref.watch(cartProductQtyProvider(productId));
   return (persisted - inCart).clamp(0, 9999);
@@ -68,6 +70,7 @@ final stockAvailableByIdProvider = Provider.family<int, String>((ref, productId)
 /// True jika ada item di cart yang qty-nya melebihi stok persisten.
 /// Dipakai untuk disable tombol bayar saat stok tidak mencukupi.
 final cartHasStockIssueProvider = Provider<bool>((ref) {
+  if (ref.watch(ignoreStockProvider)) return false;
   final cart = ref.watch(cartProvider);
   final stockMap = ref.watch(stockProvider).value ?? {};
 

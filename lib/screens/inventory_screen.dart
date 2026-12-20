@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import '../models/product.dart';
 import '../services/product_service.dart';
 import '../providers/stock_provider.dart';
+import '../providers/pos_stock_config_provider.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
   const InventoryScreen({super.key});
@@ -175,9 +176,57 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               ),
             ),
           ),
-          
+
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              secondary: const Icon(
+                Icons.inventory_2_outlined,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+              title: Text(
+                'Abaikan Stok di POS',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              subtitle: Text(
+                'Aktif: produk selalu tersedia dan badge stok disembunyikan di POS',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              value: ref.watch(ignoreStockProvider),
+              activeThumbColor: AppColors.primary,
+              onChanged: (value) async {
+                final messenger = ScaffoldMessenger.of(context);
+                await ref.read(ignoreStockProvider.notifier).setIgnored(value);
+                if (!mounted) return;
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      value
+                          ? 'Stok diabaikan di POS. Semua produk dianggap tersedia.'
+                          : 'Stok kembali ditampilkan dan dibatasi di POS.',
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
+            ),
+          ),
+
           Container(height: 1, color: Colors.grey.shade200),
-          
+
           // Content
           Expanded(
             child: _isLoading
