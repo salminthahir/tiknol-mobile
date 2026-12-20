@@ -819,12 +819,24 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
     final isOutOfStock = stock == 0 || !widget.product.isAvailable;
 
     return GestureDetector(
-      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapDown: (_) {
+        final disableAnim = MediaQuery.disableAnimationsOf(context);
+        setState(() {
+          _isPressed = true;
+          if (!isOutOfStock && !disableAnim) _scale = 0.93;
+        });
+      },
       onTapUp: (_) {
-        setState(() => _isPressed = false);
+        setState(() {
+          _isPressed = false;
+          _scale = 1.0;
+        });
         if (!isOutOfStock) _onTap();
       },
-      onTapCancel: () => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() {
+        _isPressed = false;
+        _scale = 1.0;
+      }),
       child: AnimatedScale(
         scale: _scale,
         duration: const Duration(milliseconds: 120),
