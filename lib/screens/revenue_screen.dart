@@ -9,6 +9,7 @@ import '../models/revenue.dart';
 import '../providers/auth_provider.dart';
 import '../providers/revenue_provider.dart';
 import 'widgets/filter_chip.dart';
+import 'widgets/report_kit.dart';
 
 class RevenueScreen extends ConsumerStatefulWidget {
   const RevenueScreen({super.key});
@@ -138,11 +139,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             _buildHeader(state, auth),
             Expanded(
               child: state.isLoading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
-                    )
+                  ? const ReportLoading()
                   : state.error != null
                   ? _buildError(state)
                   : _buildBody(state),
@@ -163,117 +160,70 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     final showSwitcher = auth.isGlobalAccess && state.branches.isNotEmpty;
     final preset = _activePreset(state);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-      decoration: const BoxDecoration(
-        color: AppColors.posCardBg,
-        border: Border(bottom: BorderSide(color: AppColors.posDivider)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Revenue',
-                      style: GoogleFonts.spaceMono(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    if (showSwitcher)
-                      DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: selectedBranch.id,
-                          dropdownColor: AppColors.posCardBg,
-                          icon: const Icon(
-                            Icons.expand_more,
-                            color: AppColors.reserve,
-                            size: 18,
-                          ),
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            color: AppColors.reserve,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          items: state.branches
-                              .map(
-                                (b) => DropdownMenuItem(
-                                  value: b.id,
-                                  child: Text(b.name),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              ref
-                                  .read(revenueProvider.notifier)
-                                  .setBranch(value);
-                            }
-                          },
-                        ),
-                      )
-                    else
-                      Text(
-                        auth.branchName ?? 'Cabang',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                  ],
+    return ReportHeader(
+      title: 'Revenue',
+      subtitle: showSwitcher
+          ? DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: selectedBranch.id,
+                dropdownColor: AppColors.posCardBg,
+                icon: const Icon(
+                  Icons.expand_more,
+                  color: AppColors.reserve,
+                  size: 18,
                 ),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: AppColors.reserve,
+                  fontWeight: FontWeight.w600,
+                ),
+                items: state.branches
+                    .map(
+                      (b) => DropdownMenuItem(value: b.id, child: Text(b.name)),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    ref.read(revenueProvider.notifier).setBranch(value);
+                  }
+                },
               ),
-              IconButton(
-                onPressed: () => ref.read(revenueProvider.notifier).refresh(),
-                icon: const Icon(Icons.refresh, color: Colors.white70),
-                tooltip: 'Muat ulang',
-              ),
-            ],
+            )
+          : ReportSubtitle(auth.branchName ?? 'Cabang'),
+      onRefresh: () => ref.read(revenueProvider.notifier).refresh(),
+      bottom: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          AppFilterChip(
+            label: 'Hari Ini',
+            onTap: _setToday,
+            active: preset == 'today',
+            dark: true,
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AppFilterChip(
-                label: 'Hari Ini',
-                onTap: _setToday,
-                active: preset == 'today',
-                dark: true,
-              ),
-              AppFilterChip(
-                label: '7 Hari',
-                onTap: _setLast7Days,
-                active: preset == '7d',
-                dark: true,
-              ),
-              AppFilterChip(
-                label: 'Bulan Ini',
-                onTap: _setThisMonth,
-                active: preset == 'month',
-                dark: true,
-              ),
-              AppFilterChip(
-                label: 'Tanggal',
-                onTap: _pickSingleDay,
-                active: preset == 'day',
-                dark: true,
-              ),
-              AppFilterChip(
-                label: 'Rentang',
-                onTap: _pickCustomRange,
-                active: preset == 'range',
-                dark: true,
-              ),
-            ],
+          AppFilterChip(
+            label: '7 Hari',
+            onTap: _setLast7Days,
+            active: preset == '7d',
+            dark: true,
+          ),
+          AppFilterChip(
+            label: 'Bulan Ini',
+            onTap: _setThisMonth,
+            active: preset == 'month',
+            dark: true,
+          ),
+          AppFilterChip(
+            label: 'Tanggal',
+            onTap: _pickSingleDay,
+            active: preset == 'day',
+            dark: true,
+          ),
+          AppFilterChip(
+            label: 'Rentang',
+            onTap: _pickCustomRange,
+            active: preset == 'range',
+            dark: true,
           ),
         ],
       ),
@@ -361,19 +311,19 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _metricCard(
-                  'Uang Masuk',
-                  'Rp ${f.format(s.netRevenue)}',
-                  AppColors.successOnDark,
+                child: MetricCard(
+                  label: 'Uang Masuk',
+                  value: 'Rp ${f.format(s.netRevenue)}',
+                  color: AppColors.successOnDark,
                   note: 'Sudah dipotong biaya pembayaran',
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _metricCard(
-                  'Pengeluaran',
-                  'Rp ${f.format(s.totalExpense)}',
-                  AppColors.dangerOnDark,
+                child: MetricCard(
+                  label: 'Pengeluaran',
+                  value: 'Rp ${f.format(s.totalExpense)}',
+                  color: AppColors.dangerOnDark,
                   note: 'Dari catatan pengeluaran',
                 ),
               ),
@@ -381,10 +331,10 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        _metricCard(
-          'Untung',
-          'Rp ${f.format(s.netProfit)}',
-          AppColors.reserve,
+        MetricCard(
+          label: 'Untung',
+          value: 'Rp ${f.format(s.netProfit)}',
+          color: AppColors.reserve,
           wide: true,
           note: 'Uang masuk dikurangi pengeluaran',
         ),
@@ -393,19 +343,25 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            _smallStat('Penjualan', f.format(s.grossRevenue)),
-            _smallStat('Biaya Pembayaran', f.format(s.totalFee)),
-            _smallStat('Transaksi', '${s.totalOrders}'),
-            _smallStat('Rata-rata / Transaksi', f.format(s.avgOrderValue.round())),
+            ReportStatChip(label: 'Penjualan', value: f.format(s.grossRevenue)),
+            ReportStatChip(
+              label: 'Biaya Pembayaran',
+              value: f.format(s.totalFee),
+            ),
+            ReportStatChip(label: 'Transaksi', value: '${s.totalOrders}'),
+            ReportStatChip(
+              label: 'Rata-rata / Transaksi',
+              value: f.format(s.avgOrderValue.round()),
+            ),
           ],
         ),
         const SizedBox(height: 18),
-        _sectionTitle(singleDay ? 'Grafik Per Jam' : 'Grafik Harian'),
+        ReportSectionTitle(singleDay ? 'Grafik Per Jam' : 'Grafik Harian'),
         const SizedBox(height: 8),
         _buildChart(data),
         if (!singleDay) ...[
           const SizedBox(height: 18),
-          _sectionTitle('Rincian Per Hari'),
+          ReportSectionTitle('Rincian Per Hari'),
           const SizedBox(height: 4),
           Text(
             'Penjualan tiap tanggal. Biaya dan untung hanya dihitung untuk total periode.',
@@ -415,41 +371,41 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           _buildDailyBreakdown(data),
         ],
         const SizedBox(height: 18),
-        _sectionTitle('Metode Pembayaran'),
+        ReportSectionTitle('Metode Pembayaran'),
         const SizedBox(height: 8),
         if (data.paymentMethods.isEmpty)
-          _emptyText('Belum ada transaksi.')
+          ReportEmptyNote('Belum ada transaksi.')
         else
           ...data.paymentMethods.map(_paymentMethodCard),
         const SizedBox(height: 18),
-        _sectionTitle('Rincian Pengeluaran'),
+        ReportSectionTitle('Rincian Pengeluaran'),
         const SizedBox(height: 8),
         if (data.expenses.entries.isEmpty)
-          _emptyText('Tidak ada pengeluaran pada rentang ini.')
+          ReportEmptyNote('Tidak ada pengeluaran pada rentang ini.')
         else
           ...data.expenses.entries.map(
-            (e) => _rowCard(
-              '${e.categoryLabel} • Rp ${f.format(e.amount)}',
-              [
+            (e) => ReportRowCard(
+              title: '${e.categoryLabel} • Rp ${f.format(e.amount)}',
+              subtitle: [
                 if (e.note != null && e.note!.isNotEmpty) e.note!,
                 if (e.createdAt != null)
                   DateFormat('dd/MM HH:mm', 'id').format(e.createdAt!),
                 if (e.cashierName != null) e.cashierName!,
               ].join(' • '),
-              AppColors.danger,
+              color: AppColors.danger,
             ),
           ),
         if (data.topProducts.isNotEmpty) ...[
           const SizedBox(height: 18),
-          _sectionTitle('Produk Terlaris'),
+          ReportSectionTitle('Produk Terlaris'),
           const SizedBox(height: 8),
           ...data.topProducts
               .take(5)
               .map(
-                (p) => _rowCard(
-                  p.name,
-                  '${p.qty}x • Rp ${f.format(p.revenue)}',
-                  AppColors.reserve,
+                (p) => ReportRowCard(
+                  title: p.name,
+                  subtitle: '${p.qty}x • Rp ${f.format(p.revenue)}',
+                  color: AppColors.reserve,
                 ),
               ),
         ],
@@ -470,11 +426,11 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   /// menebak.
   Widget _buildDailyBreakdown(RevenueData data) {
     final points = data.chartData;
-    if (points.isEmpty) return _emptyText('Belum ada data harian.');
+    if (points.isEmpty) return ReportEmptyNote('Belum ada data harian.');
 
     final active = points.where((p) => p.value > 0).toList();
     if (active.isEmpty) {
-      return _emptyText('Tidak ada transaksi pada rentang ini.');
+      return ReportEmptyNote('Tidak ada transaksi pada rentang ini.');
     }
 
     final f = _formatter;
@@ -550,7 +506,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   }
 
   Widget _buildChart(RevenueData data) {
-    if (data.chartData.isEmpty) return _emptyText('Belum ada data grafik.');
+    if (data.chartData.isEmpty) {
+      return ReportEmptyNote('Belum ada data grafik.');
+    }
     final maxValue = data.chartData
         .map((p) => p.value)
         .fold<int>(0, (prev, v) => v > prev ? v : prev);
@@ -607,166 +565,93 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
     );
   }
 
-  Widget _metricCard(
-    String label,
-    String value,
-    Color color, {
-    bool wide = false,
-    String? note,
-  }) {
-    return Container(
-      width: wide ? double.infinity : null,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.posCartBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.posDivider),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              color: Colors.white70,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: GoogleFonts.spaceMono(
-                color: color,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          if (note != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              note,
-              style: GoogleFonts.inter(
-                color: Colors.white70,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _smallStat(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.posCartBg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.posDivider),
-      ),
-      child: Text(
-        '$label: $value',
-        style: GoogleFonts.inter(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
   /// Kartu metode pembayaran: nominal yang diterima (setelah biaya) jadi angka
   /// utama supaya mudah dicocokkan saat tutup buku. Total tagihan, biaya, dan
   /// jumlah transaksi jadi keterangan pendukung.
   Widget _paymentMethodCard(PaymentMethodStat p) {
     final f = _formatter;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: AppColors.posCartBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.posDivider),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ReportCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.name,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${p.count} transaksi',
+                        style: GoogleFonts.inter(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      p.name,
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                      'Rp ${f.format(p.net)}',
+                      style: GoogleFonts.spaceMono(
+                        color: AppColors.successOnDark,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
-                      '${p.count} transaksi',
+                      'DITERIMA',
                       style: GoogleFonts.inter(
                         color: Colors.white70,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Rp ${f.format(p.net)}',
-                    style: GoogleFonts.spaceMono(
-                      color: AppColors.successOnDark,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'DITERIMA',
-                    style: GoogleFonts.inter(
-                      color: Colors.white70,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(height: 1, color: AppColors.posDivider),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 16,
-            runSpacing: 4,
-            children: [
-              _paymentMeta('Total', 'Rp ${f.format(p.gross)}', Colors.white70),
-              _paymentMeta(
-                'Biaya',
-                'Rp ${f.format(p.fee)}',
-                p.fee > 0 ? AppColors.dangerOnDark : Colors.white70,
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(height: 1, color: AppColors.posDivider),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 16,
+              runSpacing: 4,
+              children: [
+                _paymentMeta(
+                  'Total',
+                  'Rp ${f.format(p.gross)}',
+                  Colors.white70,
+                ),
+                _paymentMeta(
+                  'Biaya',
+                  'Rp ${f.format(p.fee)}',
+                  p.fee > 0 ? AppColors.dangerOnDark : Colors.white70,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -792,80 +677,6 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _rowCard(String title, String subtitle, Color color) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.posCartBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.posDivider),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 26,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (subtitle.isNotEmpty)
-                  Text(
-                    subtitle,
-                    style: GoogleFonts.inter(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionTitle(String title) {
-    return Text(
-      title,
-      style: GoogleFonts.inter(
-        color: Colors.white,
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-  }
-
-  Widget _emptyText(String text) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.posCartBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.posDivider),
-      ),
-      child: Text(
-        text,
-        style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
       ),
     );
   }

@@ -38,6 +38,7 @@ class _FakeRevenueNotifier extends RevenueNotifier {
     return RevenueState(
       from: today,
       to: today,
+      today: today,
       selectedBranchId: 'B1',
       branches: const [BranchOption(id: 'B1', name: 'HQ')],
       data: const RevenueData(

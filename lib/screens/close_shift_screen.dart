@@ -11,6 +11,7 @@ import '../models/cash_ledger_entry.dart';
 import '../models/shift.dart';
 import 'widgets/denomination_input.dart';
 import 'widgets/manual_cash_entry_dialog.dart';
+import 'widgets/report_kit.dart';
 
 class CloseShiftScreen extends ConsumerStatefulWidget {
   const CloseShiftScreen({super.key});
@@ -67,43 +68,74 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
   Future<void> _loadLedger() async {
     final shiftState = ref.read(shiftProvider);
     if (!shiftState.hasActiveShift || shiftState.currentShift == null) return;
-    setState(() { _ledgerLoading = true; _ledgerError = null; });
+    setState(() {
+      _ledgerLoading = true;
+      _ledgerError = null;
+    });
     try {
       final svc = ref.read(shift_svc.shiftServiceProvider);
       final ledger = await svc.getShiftLedger(shiftState.currentShift!.id);
-      if (mounted) setState(() { _ledger = ledger; _ledgerLoading = false; });
+      if (mounted) {
+        setState(() {
+          _ledger = ledger;
+          _ledgerLoading = false;
+        });
+      }
     } catch (e) {
-      if (mounted) setState(() { _ledgerError = e.toString(); _ledgerLoading = false; });
+      if (mounted) {
+        setState(() {
+          _ledgerError = e.toString();
+          _ledgerLoading = false;
+        });
+      }
     }
   }
 
   Future<void> _loadSummary() async {
     final shiftState = ref.read(shiftProvider);
     if (!shiftState.hasActiveShift || shiftState.currentShift == null) return;
-    setState(() { _summaryLoading = true; });
+    setState(() {
+      _summaryLoading = true;
+    });
     try {
       final svc = ref.read(shift_svc.shiftServiceProvider);
       final summary = await svc.getShiftSummary(shiftState.currentShift!.id);
-      if (mounted) setState(() { _summary = summary; _summaryLoading = false; });
+      if (mounted) {
+        setState(() {
+          _summary = summary;
+          _summaryLoading = false;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() { _summaryLoading = false; });
+      if (mounted) {
+        setState(() {
+          _summaryLoading = false;
+        });
+      }
     }
   }
 
+  Future<void> _refreshAll() async {
+    ref.read(shiftProvider.notifier).refreshExpectedCash();
+    await _loadLedger();
+    await _loadSummary();
+  }
+
   Future<void> _submitStep1() async {
-    final result = await ref.read(shiftProvider.notifier).closeShift(
-      physicalCount: _physicalCountStep1,
-      step: 1,
-    );
+    final result = await ref
+        .read(shiftProvider.notifier)
+        .closeShift(physicalCount: _physicalCountStep1, step: 1);
     if (!mounted) return;
     final shiftError = ref.read(shiftProvider).error;
     if (shiftError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result.message?.isNotEmpty == true
-              ? result.message!
-              : 'Gagal menghitung selisih shift. Coba lagi.'),
-          backgroundColor: AppColors.danger,
+          content: Text(
+            result.message?.isNotEmpty == true
+                ? result.message!
+                : 'Gagal menghitung selisih shift. Coba lagi.',
+          ),
+          backgroundColor: AppColors.dangerDeep,
         ),
       );
       return;
@@ -121,11 +153,15 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
     // ini berisiko menyimpan angka yang berbeda dari yang benar-benar
     // dihitung kasir di laci kas (mis. jika backend membulatkan difference).
     final physicalCount = _physicalCountStep1;
-    final result = await ref.read(shiftProvider.notifier).closeShift(
-      physicalCount: physicalCount,
-      step: 2,
-      closingNotes: _notesController.text.isNotEmpty ? _notesController.text : null,
-    );
+    final result = await ref
+        .read(shiftProvider.notifier)
+        .closeShift(
+          physicalCount: physicalCount,
+          step: 2,
+          closingNotes: _notesController.text.isNotEmpty
+              ? _notesController.text
+              : null,
+        );
     if (!mounted) return;
     final isFlagged = result.isFlagged ?? false;
     final diff = result.difference ?? 0;
@@ -139,14 +175,16 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
           children: [
             Icon(
               isFlagged ? Icons.warning_amber_rounded : Icons.check_circle,
-              color: isFlagged ? AppColors.accent : AppColors.success,
+              color: isFlagged ? AppColors.reserve : AppColors.successOnDark,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 isFlagged ? 'Shift Ditutup (Selisih)' : 'Shift Ditutup',
                 style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w900, color: Colors.white),
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],
@@ -159,9 +197,10 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
               Text(
                 'Selisih: Rp ${NumberFormat('#,###', 'id').format(diff.abs())}',
                 style: GoogleFonts.inter(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accent),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.reserve,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -182,11 +221,16 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
               context.go('/pos');
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.success,
+              backgroundColor: AppColors.successDeep,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
-            child: const Text('OK', style: TextStyle(fontWeight: FontWeight.w900)),
+            child: const Text(
+              'OK',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
           ),
         ],
       ),
@@ -201,43 +245,42 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
 
     return Scaffold(
       backgroundColor: AppColors.posBg,
-      appBar: AppBar(
-        backgroundColor: AppColors.posBg,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: Text(
-          'SHIFT',
-          style: GoogleFonts.spaceMono(fontWeight: FontWeight.w700, letterSpacing: 2),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: AppColors.reserve,
-          labelColor: AppColors.reserve,
-          unselectedLabelColor: Colors.white38,
-          labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
-          tabs: const [
-            Tab(text: 'Rekap Shift'),
-            Tab(text: 'Tutup Shift'),
+      body: SafeArea(
+        child: Column(
+          children: [
+            ReportHeader(
+              title: 'Shift',
+              subtitle: ReportSubtitle(auth.branchName ?? 'Cabang'),
+              onRefresh: _refreshAll,
+              bottom: ReportTabBar(
+                controller: _tabController,
+                tabs: const [
+                  Tab(text: 'Rekap Shift'),
+                  Tab(text: 'Tutup Shift'),
+                ],
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  // Tab 1: Rekap
+                  _buildRekapTab(shiftState, auth, f),
+                  // Tab 2: Tutup Shift
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: _step == 1
+                          ? _buildStep1(f, shiftState)
+                          : _buildStep2(f, shiftState),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          // ── Tab 1: Rekap ──
-          _buildRekapTab(shiftState, auth, f),
-          // ── Tab 2: Tutup Shift ──
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: _step == 1
-                  ? _buildStep1(f, auth, shiftState)
-                  : _buildStep2(f, shiftState),
-            ),
-          ),
-        ],
       ),
       floatingActionButton: shiftState.hasActiveShift && _visibleTab == 0
           ? FloatingActionButton(
@@ -256,9 +299,9 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
   // ─────────────────────────────────────────────
   Widget _buildRekapTab(ShiftState shiftState, AuthState auth, NumberFormat f) {
     if (!shiftState.hasActiveShift) {
-      return Center(
-        child: Text('Tidak ada shift aktif.',
-            style: GoogleFonts.inter(color: Colors.white54)),
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: ReportEmptyNote('Tidak ada shift aktif.'),
       );
     }
 
@@ -269,341 +312,193 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
     final minutes = duration.inMinutes % 60;
 
     return RefreshIndicator(
-      onRefresh: () async {
-        await _loadLedger();
-        await _loadSummary();
-      },
+      onRefresh: _refreshAll,
       color: AppColors.reserve,
       backgroundColor: AppColors.posCardBg,
       child: ListView(
         // Ruang bawah ekstra supaya FAB "+" tidak menutupi CTA terakhir.
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
-          // Info header card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.posCardBg,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.reserve.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.wallet, color: AppColors.reserve, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(auth.userName ?? 'Staff',
-                              style: GoogleFonts.inter(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15)),
-                          Text(
-                            'Mulai: ${DateFormat('HH:mm, dd MMM', 'id').format(shift.startTime)}',
-                            style: GoogleFonts.inter(
-                                color: Colors.white54, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '${hours}j ${minutes}m',
-                        style: GoogleFonts.spaceMono(
-                            color: AppColors.success,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Cash summary cards
-          Row(
-            children: [
-              Expanded(
-                child: _summaryCard(
-                  label: 'Modal Awal',
-                  value: 'Rp ${f.format(shift.startCash)}',
-                  icon: Icons.account_balance_wallet,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _summaryCard(
-                  label: 'Expected Kas',
-                  value: 'Rp ${f.format(shiftState.expectedCash)}',
-                  icon: Icons.trending_up,
-                  color: AppColors.reserve,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _summaryCard(
-            label: 'Kas Bersih',
-            value: 'Rp ${f.format(shiftState.expectedCash - shift.startCash)}',
-            icon: Icons.payments,
-            color: AppColors.success,
-            wide: true,
-          ),
-
-          // Transaction summary (Gap 3)
-          const SizedBox(height: 20),
-          Text(
-            'Rekap Transaksi',
-            style: GoogleFonts.inter(
-                color: Colors.white70,
-                fontWeight: FontWeight.w600,
-                fontSize: 13),
+          ReportMetaRow(
+            icon: Icons.schedule,
+            text:
+                '${auth.userName ?? 'Staff'} • Mulai ${DateFormat('HH:mm, dd MMM', 'id').format(shift.startTime)} • ${hours}j ${minutes}m',
           ),
           const SizedBox(height: 10),
-          if (_summaryLoading)
-            const Center(
-                child: Padding(
-              padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(color: AppColors.reserve, strokeWidth: 2),
-            ))
-          else if (_summary == null)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.posCardBg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(
-                child: Text('Gagal memuat rekap transaksi.',
-                    style: GoogleFonts.inter(color: Colors.white38, fontSize: 12)),
-              ),
-            )
-          else ...[
-            Row(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: _summaryCard(
-                    label: 'Jumlah Transaksi',
-                    value: '${_summary!.totalTransactions}',
-                    icon: Icons.receipt_long,
+                  child: MetricCard(
+                    label: 'Modal Awal',
+                    value: 'Rp ${f.format(shift.startCash)}',
                     color: Colors.white,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: _summaryCard(
-                    label: 'Total Omzet',
-                    value: 'Rp ${f.format(_summary!.totalOmzet)}',
-                    icon: Icons.trending_up,
-                    color: AppColors.success,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _summaryCard(
-                    label: 'Omzet Cash',
-                    value: 'Rp ${f.format(_summary!.totalCash)}',
-                    icon: Icons.money,
+                  child: MetricCard(
+                    label: 'Expected Kas',
+                    value: 'Rp ${f.format(shiftState.expectedCash)}',
                     color: AppColors.reserve,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _summaryCard(
-                    label: 'Omzet QRIS',
-                    value: 'Rp ${f.format(_summary!.totalQris)}',
-                    icon: Icons.qr_code,
-                    color: AppColors.accent,
-                  ),
-                ),
               ],
             ),
-            const SizedBox(height: 12),
-            _summaryCard(
+          ),
+          const SizedBox(height: 10),
+          MetricCard(
+            label: 'Kas Bersih',
+            value: 'Rp ${f.format(shiftState.expectedCash - shift.startCash)}',
+            color: AppColors.successOnDark,
+            wide: true,
+            note: 'Expected kas dikurangi modal awal',
+          ),
+
+          // Rekap transaksi (Gap 3)
+          const SizedBox(height: 18),
+          const ReportSectionTitle('Rekap Transaksi'),
+          const SizedBox(height: 8),
+          if (_summaryLoading)
+            const ReportLoading(padding: EdgeInsets.all(16))
+          else if (_summary == null)
+            const ReportEmptyNote('Gagal memuat rekap transaksi.')
+          else ...[
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: MetricCard(
+                      label: 'Jumlah Transaksi',
+                      value: '${_summary!.totalTransactions}',
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: MetricCard(
+                      label: 'Total Omzet',
+                      value: 'Rp ${f.format(_summary!.totalOmzet)}',
+                      color: AppColors.successOnDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: MetricCard(
+                      label: 'Omzet Cash',
+                      value: 'Rp ${f.format(_summary!.totalCash)}',
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: MetricCard(
+                      label: 'Omzet QRIS',
+                      value: 'Rp ${f.format(_summary!.totalQris)}',
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            MetricCard(
               label: 'Omzet Grab / Online',
               value: 'Rp ${f.format(_summary!.totalGrab)}',
-              icon: Icons.delivery_dining,
-              color: AppColors.grab,
+              color: Colors.white,
               wide: true,
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _summaryCard(
-                    label: 'Pengeluaran',
-                    value: 'Rp ${f.format(_summary!.totalExpense)}',
-                    icon: Icons.remove_circle_outline,
-                    color: AppColors.danger,
+            const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: MetricCard(
+                      label: 'Pengeluaran',
+                      value: 'Rp ${f.format(_summary!.totalExpense)}',
+                      color: AppColors.dangerOnDark,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _summaryCard(
-                    label: 'Fee QRIS',
-                    value: 'Rp ${f.format(_summary!.totalFee)}',
-                    icon: Icons.percent,
-                    color: AppColors.warning,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: MetricCard(
+                      label: 'Fee QRIS',
+                      value: 'Rp ${f.format(_summary!.totalFee)}',
+                      color: AppColors.dangerOnDark,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            _summaryCard(
+            const SizedBox(height: 10),
+            MetricCard(
               label: 'Laba Shift',
               value: 'Rp ${f.format(_summary!.netProfit)}',
-              icon: Icons.account_balance,
               color: AppColors.reserve,
               wide: true,
+              note: 'Uang masuk dikurangi pengeluaran',
             ),
           ],
 
           // Ledger entries
-          const SizedBox(height: 20),
-          Text(
-            'Riwayat Kas',
-            style: GoogleFonts.inter(
-                color: Colors.white70,
-                fontWeight: FontWeight.w600,
-                fontSize: 13),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 18),
+          const ReportSectionTitle('Riwayat Kas'),
+          const SizedBox(height: 8),
 
           if (_ledgerLoading)
-            const Center(
-                child: Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(color: AppColors.reserve, strokeWidth: 2),
-            ))
+            const ReportLoading(padding: EdgeInsets.all(24))
           else if (_ledgerError != null)
-            Center(
-              child: Column(
-                children: [
-                  Text('Gagal memuat riwayat.',
-                      style: GoogleFonts.inter(color: Colors.white38, fontSize: 12)),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: _loadLedger,
-                    child: const Text('Coba lagi', style: TextStyle(color: AppColors.reserve)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ReportEmptyNote('Gagal memuat riwayat kas.'),
+                TextButton(
+                  onPressed: _loadLedger,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.reserve,
                   ),
-                ],
-              ),
+                  child: const Text('Coba lagi'),
+                ),
+              ],
             )
           else if (_ledger == null || _ledger!.entries.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.posCardBg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(
-                child: Text(
-                  'Belum ada mutasi kas manual.',
-                  style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
-                ),
-              ),
-            )
+            const ReportEmptyNote('Belum ada mutasi kas manual.')
           else
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.posCardBg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: _ledger!.entries.asMap().entries.map((e) {
-                  final i = e.key;
-                  final entry = e.value;
-                  final isLast = i == _ledger!.entries.length - 1;
-                  final isOut = entry.type == CashLedgerType.cashOut;
-                  return Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: (isOut ? AppColors.danger : AppColors.success)
-                                    .withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(
-                                isOut ? Icons.arrow_upward : Icons.arrow_downward,
-                                color: isOut ? AppColors.danger : AppColors.success,
-                                size: 16,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    entry.note ?? entry.typeLabel,
-                                    style: GoogleFonts.inter(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    [
-                                      DateFormat('HH:mm', 'id')
-                                          .format(entry.createdAt),
-                                      if (entry.displayCategory != null)
-                                        entry.displayCategory!.label,
-                                    ].join(' • '),
-                                    style: GoogleFonts.inter(
-                                        color: Colors.white38, fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Text(
-                              '${isOut ? '-' : '+'}Rp ${f.format(entry.amount)}',
-                              style: GoogleFonts.inter(
-                                color: isOut ? AppColors.danger : AppColors.success,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!isLast)
-                        const Divider(height: 1, color: Colors.white10, indent: 60),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-          const SizedBox(height: 24),
+            ..._ledger!.entries.map((entry) {
+              final isOut = entry.type == CashLedgerType.cashOut;
+              final color = isOut
+                  ? AppColors.dangerOnDark
+                  : AppColors.successOnDark;
+              return ReportRowCard(
+                title: entry.note ?? entry.typeLabel,
+                subtitle: [
+                  DateFormat('HH:mm', 'id').format(entry.createdAt),
+                  if (entry.displayCategory != null)
+                    entry.displayCategory!.label,
+                ].join(' • '),
+                color: color,
+                trailing: Text(
+                  '${isOut ? '-' : '+'}Rp ${f.format(entry.amount)}',
+                  style: GoogleFonts.spaceMono(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              );
+            }),
+
+          const SizedBox(height: 16),
           // CTA pindah ke tab tutup shift
           SizedBox(
             width: double.infinity,
@@ -611,14 +506,19 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
             child: OutlinedButton.icon(
               onPressed: () => _tabController.animateTo(1),
               icon: const Icon(Icons.logout, size: 16),
-              label: Text('Lanjut Tutup Shift',
-                  style: GoogleFonts.spaceMono(
-                      fontWeight: FontWeight.w700, letterSpacing: 1)),
+              label: Text(
+                'Lanjut Tutup Shift',
+                style: GoogleFonts.spaceMono(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                ),
+              ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-                side: const BorderSide(color: AppColors.danger),
+                foregroundColor: AppColors.dangerOnDark,
+                side: const BorderSide(color: AppColors.dangerOnDark),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ),
@@ -639,94 +539,39 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
     }
   }
 
-  Widget _summaryCard({
-    required String label,
-    required String value,
-    required IconData icon,
-    required Color color,
-    bool wide = false,
-  }) {
-    return Container(
-      width: wide ? double.infinity : null,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.posCardBg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          if (wide) ...[
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label,
-                    style: GoogleFonts.inter(
-                        color: Colors.white54,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Text(value,
-                    style: GoogleFonts.inter(
-                        color: color,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15)),
-              ],
-            ),
-          ),
-          if (!wide) Icon(icon, color: color.withValues(alpha: 0.6), size: 18),
-        ],
-      ),
-    );
-  }
-
   // ─────────────────────────────────────────────
   // Tab 2: Step 1 — Hitung Fisik
   // ─────────────────────────────────────────────
-  Widget _buildStep1(NumberFormat f, AuthState auth, ShiftState shiftState) {
+  Widget _buildStep1(NumberFormat f, ShiftState shiftState) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.posCardBg,
-            borderRadius: BorderRadius.circular(12),
-          ),
+        const ReportCard(
           child: Row(
             children: [
-              const Icon(Icons.info_outline, color: AppColors.reserve, size: 18),
-              const SizedBox(width: 10),
+              Icon(Icons.info_outline, color: AppColors.reserve, size: 18),
+              SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Hitung fisik uang di laci kasir tanpa melihat sistem.',
-                  style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          'Hitung fisik kas Anda:',
-          style: GoogleFonts.inter(
-              color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
+        const ReportSectionTitle('Hitung fisik kas Anda'),
+        const SizedBox(height: 8),
         Expanded(
-          child: Container(
+          child: ReportCard(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.posCardBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: DenominationInput(
-              onTotalChanged: (total) {
-                _physicalCountStep1 = total;
-              },
+            child: SizedBox.expand(
+              child: DenominationInput(
+                onTotalChanged: (total) {
+                  _physicalCountStep1 = total;
+                },
+              ),
             ),
           ),
         ),
@@ -739,11 +584,16 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.reserve,
               foregroundColor: Colors.black,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: Text(
               'LIHAT SELISIH',
-              style: GoogleFonts.spaceMono(fontWeight: FontWeight.w700, letterSpacing: 1),
+              style: GoogleFonts.spaceMono(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
+              ),
             ),
           ),
         ),
@@ -758,10 +608,10 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
     final isOver = _difference > 0;
     final isUnder = _difference < 0;
     final diffColor = isOver
-        ? AppColors.success
+        ? AppColors.successOnDark
         : isUnder
-            ? AppColors.danger
-            : AppColors.reserve;
+        ? AppColors.dangerOnDark
+        : AppColors.reserve;
 
     return Column(
       children: [
@@ -770,31 +620,42 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: () => setState(() => _step = 1),
-            icon: const Icon(Icons.arrow_back, size: 16, color: Colors.white54),
-            label: Text('Hitung ulang',
-                style: GoogleFonts.inter(color: Colors.white54, fontSize: 12)),
+            icon: const Icon(Icons.arrow_back, size: 16, color: Colors.white70),
+            label: Text(
+              'Hitung ulang',
+              style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+            ),
           ),
         ),
         const SizedBox(height: 4),
         Expanded(
-          child: Container(
+          child: ReportCard(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.posCardBg,
-              borderRadius: BorderRadius.circular(16),
-            ),
             child: Column(
               children: [
-                _reviewRow('Modal Awal', f.format(shiftState.currentShift?.startCash ?? 0)),
-                const Divider(color: Colors.white12),
-                _reviewRow('Kas Sistem (Expected)', f.format(_expectedCash),
-                    color: Colors.white70),
-                const Divider(color: Colors.white12),
-                _reviewRow('Kas Fisik (Hitung)', f.format(_physicalCountStep1),
-                    color: Colors.white70),
-                const Divider(color: Colors.white12, thickness: 1.5),
-                _reviewRow('SELISIH', f.format(_difference.abs()),
-                    color: diffColor, isBold: true),
+                _reviewRow(
+                  'Modal Awal',
+                  f.format(shiftState.currentShift?.startCash ?? 0),
+                ),
+                const Divider(color: AppColors.posDivider),
+                _reviewRow(
+                  'Kas Sistem (Expected)',
+                  f.format(_expectedCash),
+                  color: Colors.white70,
+                ),
+                const Divider(color: AppColors.posDivider),
+                _reviewRow(
+                  'Kas Fisik (Hitung)',
+                  f.format(_physicalCountStep1),
+                  color: Colors.white70,
+                ),
+                const Divider(color: AppColors.posDivider, thickness: 1.5),
+                _reviewRow(
+                  'SELISIH',
+                  f.format(_difference.abs()),
+                  color: diffColor,
+                  isBold: true,
+                ),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -808,8 +669,8 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
                         isOver
                             ? Icons.arrow_upward
                             : isUnder
-                                ? Icons.arrow_downward
-                                : Icons.check_circle,
+                            ? Icons.arrow_downward
+                            : Icons.check_circle,
                         color: diffColor,
                         size: 20,
                       ),
@@ -819,12 +680,13 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
                           isOver
                               ? 'Kas LEBIH ${f.format(_difference)} dari expected'
                               : isUnder
-                                  ? 'Kas KURANG ${f.format(_difference.abs())} dari expected'
-                                  : 'Kas SESUAI expected',
+                              ? 'Kas KURANG ${f.format(_difference.abs())} dari expected'
+                              : 'Kas SESUAI expected',
                           style: GoogleFonts.inter(
-                              color: diffColor,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600),
+                            color: diffColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -841,12 +703,20 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
           style: GoogleFonts.inter(color: Colors.white),
           decoration: InputDecoration(
             hintText: 'Catatan penutupan (opsional)',
-            hintStyle: GoogleFonts.inter(color: Colors.white30),
+            hintStyle: GoogleFonts.inter(color: Colors.white70),
             filled: true,
             fillColor: AppColors.posCardBg,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+              borderSide: const BorderSide(color: AppColors.posDivider),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.posDivider),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.reserve),
             ),
           ),
         ),
@@ -857,13 +727,18 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
           child: ElevatedButton(
             onPressed: _confirmClose,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.danger,
+              backgroundColor: AppColors.dangerDeep,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: Text(
               'KONFIRMASI TUTUP SHIFT',
-              style: GoogleFonts.spaceMono(fontWeight: FontWeight.w700, letterSpacing: 1),
+              style: GoogleFonts.spaceMono(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
+              ),
             ),
           ),
         ),
@@ -871,8 +746,12 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
     );
   }
 
-  Widget _reviewRow(String label, String value,
-      {Color? color, bool isBold = false}) {
+  Widget _reviewRow(
+    String label,
+    String value, {
+    Color? color,
+    bool isBold = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -882,16 +761,16 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen>
             label,
             style: GoogleFonts.inter(
               color: Colors.white70,
-              fontSize: 14,
-              fontWeight: isBold ? FontWeight.w900 : FontWeight.w500,
+              fontSize: 13,
+              fontWeight: isBold ? FontWeight.w800 : FontWeight.w500,
             ),
           ),
           Text(
             'Rp $value',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.spaceMono(
               color: color ?? Colors.white,
               fontSize: 16,
-              fontWeight: isBold ? FontWeight.w900 : FontWeight.w600,
+              fontWeight: isBold ? FontWeight.w800 : FontWeight.w700,
             ),
           ),
         ],

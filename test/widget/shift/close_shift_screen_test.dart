@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tiknol_reserve_mobile/screens/close_shift_screen.dart';
+import 'package:tiknol_reserve_mobile/screens/widgets/report_kit.dart';
 import 'package:tiknol_reserve_mobile/providers/shift_provider.dart';
 import 'package:tiknol_reserve_mobile/providers/auth_provider.dart';
 import 'package:tiknol_reserve_mobile/services/shift_service.dart' as shift_svc;
@@ -22,11 +23,11 @@ class MockShiftService extends Mock implements shift_svc.ShiftService {}
 class _TestAuthNotifier extends AuthNotifier {
   @override
   AuthState build() => const AuthState(
-        isLoggedIn: true,
-        userName: 'Kasir Test',
-        branchName: 'HQ',
-        branchId: 'B1',
-      );
+    isLoggedIn: true,
+    userName: 'Kasir Test',
+    branchName: 'HQ',
+    branchId: 'B1',
+  );
 }
 
 /// Fake ShiftNotifier dengan currentShift pre-set aktif, dan closeShift()
@@ -40,17 +41,17 @@ class _FakeShiftNotifier extends ShiftNotifier {
 
   @override
   ShiftState build() => ShiftState(
-        hasActiveShift: true,
-        currentShift: Shift(
-          id: 'shift-1',
-          startCash: 100000,
-          startTime: DateTime.parse('2026-01-01T08:00:00.000Z'),
-          status: ShiftStatus.open,
-          expectedCash: 140000,
-        ),
-        expectedCash: 140000,
-        isLoading: false,
-      );
+    hasActiveShift: true,
+    currentShift: Shift(
+      id: 'shift-1',
+      startCash: 100000,
+      startTime: DateTime.parse('2026-01-01T08:00:00.000Z'),
+      status: ShiftStatus.open,
+      expectedCash: 140000,
+    ),
+    expectedCash: 140000,
+    isLoading: false,
+  );
 
   @override
   Future<ShiftCloseResult> closeShift({
@@ -124,16 +125,15 @@ void main() {
         authProvider.overrideWith(() => _TestAuthNotifier()),
         shift_svc.shiftServiceProvider.overrideWithValue(mockShiftService),
       ],
-      child: const MaterialApp(
-        home: CloseShiftScreen(),
-      ),
+      child: const MaterialApp(home: CloseShiftScreen()),
     );
   }
 
   group('Bug #1 regression: payload step 2 harus pakai physicalCount asli', () {
-    testWidgets(
-        'physicalCount yang dikirim di step 2 sama persis dengan input '
-        'DenominationInput di step 1, bukan hasil rekonstruksi', (tester) async {
+    testWidgets('physicalCount yang dikirim di step 2 sama persis dengan input '
+        'DenominationInput di step 1, bukan hasil rekonstruksi', (
+      tester,
+    ) async {
       setTabletViewport(tester);
       final fakeNotifier = _FakeShiftNotifier();
       await tester.pumpWidget(createScreen(fakeNotifier));
@@ -178,10 +178,13 @@ void main() {
       expect(step2Call['step'], 2);
       // Regression: payload step 2 harus SAMA dengan physicalCount step 1 (137000),
       // BUKAN direkonstruksi dari expectedCash + difference (140000 + -2000 = 138000).
-      expect(step2Call['physicalCount'], 137000,
-          reason:
-              'Step 2 harus mengirim ulang nilai hitung fisik asli dari step 1, '
-              'bukan hasil rekonstruksi expectedCash + difference');
+      expect(
+        step2Call['physicalCount'],
+        137000,
+        reason:
+            'Step 2 harus mengirim ulang nilai hitung fisik asli dari step 1, '
+            'bukan hasil rekonstruksi expectedCash + difference',
+      );
     });
   });
 
@@ -213,23 +216,49 @@ void main() {
     });
   });
 
-  group('Bug #2 regression: step 1 gagal tidak boleh lanjut ke step 2', () {
-    testWidgets('jika closeShift step 1 gagal, UI tetap di step 1 dan tampilkan error',
-        (tester) async {
+  group('Gaya sama dengan Revenue', () {
+    testWidgets('header, judul bagian, dan kartu memakai komponen Report', (
+      tester,
+    ) async {
       setTabletViewport(tester);
-      final fakeNotifier = _FakeShiftNotifier()..failStep1 = true;
-      await tester.pumpWidget(createScreen(fakeNotifier));
+      await tester.pumpWidget(createScreen(_FakeShiftNotifier()));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Tutup Shift'));
-      await tester.pumpAndSettle();
+      expect(find.byType(ReportHeader), findsOneWidget);
 
-      await tester.tap(find.text('LIHAT SELISIH'));
-      await tester.pumpAndSettle();
+      final title = tester.widget<Text>(find.text('Shift'));
+      expect(title.style?.fontSize, 22);
+      expect(title.style?.fontWeight, FontWeight.w900);
+      expect(title.style?.color, Colors.white);
 
-      // Harus tetap di step 1 (tombol LIHAT SELISIH masih ada, bukan step 2)
-      expect(find.text('LIHAT SELISIH'), findsOneWidget);
-      expect(find.text('KONFIRMASI TUTUP SHIFT'), findsNothing);
+      final section = tester.widget<Text>(find.text('Rekap Transaksi'));
+      expect(section.style?.color, Colors.white);
+      expect(section.style?.fontSize, 15);
+      expect(section.style?.fontWeight, FontWeight.w700);
+
+      expect(find.byType(MetricCard), findsWidgets);
     });
+  });
+
+  group('Bug #2 regression: step 1 gagal tidak boleh lanjut ke step 2', () {
+    testWidgets(
+      'jika closeShift step 1 gagal, UI tetap di step 1 dan tampilkan error',
+      (tester) async {
+        setTabletViewport(tester);
+        final fakeNotifier = _FakeShiftNotifier()..failStep1 = true;
+        await tester.pumpWidget(createScreen(fakeNotifier));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Tutup Shift'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('LIHAT SELISIH'));
+        await tester.pumpAndSettle();
+
+        // Harus tetap di step 1 (tombol LIHAT SELISIH masih ada, bukan step 2)
+        expect(find.text('LIHAT SELISIH'), findsOneWidget);
+        expect(find.text('KONFIRMASI TUTUP SHIFT'), findsNothing);
+      },
+    );
   });
 }
