@@ -2453,64 +2453,19 @@ class _CartItemTile extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: Material(
-                    color: AppColors.posBg,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Text('Rp ${formatter.format(item.subtotal)}',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13, color: Colors.white70)),
+                    const Spacer(),
+                    _NoteButton(
+                      hasNote: item.note != null,
                       onTap: () => _editNote(context, ref),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: item.note != null
-                                ? AppColors.reserve.withValues(alpha: 0.6)
-                                : AppColors.posDivider,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              item.note == null
-                                  ? Icons.edit_note
-                                  : Icons.edit_outlined,
-                              size: 18,
-                              color: item.note == null
-                                  ? Colors.white70
-                                  : AppColors.warningOnDark,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                item.note == null
-                                    ? 'Tambah catatan'
-                                    : 'Ubah catatan',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: item.note == null
-                                      ? Colors.white70
-                                      : Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text('Rp ${formatter.format(item.subtotal)}',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 13, color: Colors.white70)),
               ],
             ),
           ),
@@ -2548,6 +2503,42 @@ class _CartItemTile extends ConsumerWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NoteButton extends StatelessWidget {
+  final bool hasNote;
+  final VoidCallback onTap;
+  const _NoteButton({required this.hasNote, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = hasNote ? 'Ubah catatan' : 'Tambah catatan';
+    return Tooltip(
+      message: label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: AppColors.posBg,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: hasNote
+                  ? AppColors.reserve.withValues(alpha: 0.7)
+                  : AppColors.posDivider,
+            ),
+          ),
+          child: Icon(
+            hasNote ? Icons.edit_outlined : Icons.edit_note,
+            size: 16,
+            color: hasNote ? AppColors.warningOnDark : Colors.white70,
+          ),
+        ),
       ),
     );
   }

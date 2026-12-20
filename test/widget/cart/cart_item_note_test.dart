@@ -58,14 +58,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Tambah catatan'), findsOneWidget);
+    expect(find.byTooltip('Tambah catatan'), findsOneWidget);
 
-    final noteButton = tester.getSize(
-      find.widgetWithText(InkWell, 'Tambah catatan'),
-    );
-    expect(noteButton.height, greaterThanOrEqualTo(44));
+    final noteButton = tester.getSize(find.byTooltip('Tambah catatan'));
+    expect(noteButton.width, 28);
+    expect(noteButton.height, 28);
 
-    await tester.tap(find.text('Tambah catatan'));
+    await tester.tap(find.byTooltip('Tambah catatan'));
     await tester.pumpAndSettle();
 
     expect(find.text('Catatan Item'), findsOneWidget);
@@ -74,6 +73,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Catatan: less ice'), findsOneWidget);
+    expect(find.byTooltip('Ubah catatan'), findsOneWidget);
     final cart = ProviderScope.containerOf(
       tester.element(find.byType(CartPanel)),
     ).read(cartProvider);
